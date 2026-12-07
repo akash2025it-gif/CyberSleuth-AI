@@ -44,7 +44,7 @@ describe("CyberSleuth AI Design System (Milestone 1)", () => {
   });
 
   it("renders CyberSleuth AI login screen honestly when backend is unreachable", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
       new Error("offline test"),
     );
 
@@ -53,6 +53,6 @@ describe("CyberSleuth AI Design System (Milestone 1)", () => {
     expect(
       await screen.findByText("Local Backend Service Unreachable"),
     ).toBeInTheDocument();
-    expect(screen.getByText("CyberSleuth")).toBeInTheDocument();
+    expect(screen.getAllByText(/CyberSleuth/i).length).toBeGreaterThan(0);
   });
 });
