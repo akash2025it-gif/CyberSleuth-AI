@@ -1,0 +1,15 @@
+{
+  "name": "cybersleuth-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CyberSleuth AI Electron desktop shell",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm.cmd run build && electron dist/main.js"
+  },
+  "devDependencies": {
+    "electron": "^33.3.1",
+    "typescript": "^5.7.2"
+  }
+}

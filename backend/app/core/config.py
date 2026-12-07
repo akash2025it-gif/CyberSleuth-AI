@@ -1,0 +1,65 @@
+"""Application configuration loaded strictly from environment variables / .env."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Typed configuration for the local CyberSleuth AI backend."""
+
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    app_name: str = "CyberSleuth AI"
+    app_env: Literal["development", "test", "production"] = "development"
+    app_host: str = "127.0.0.1"
+    app_port: int = 8741
+    log_level: str = "INFO"
+
+    # Database: empty by default so credentials are never hardcoded.
+    database_url: str = Field(
+        default="",
+        description="SQLAlchemy PostgreSQL connection string from .env",
+    )
+
+    # Security & sessions
+    session_secret_key: str = Field(
+        default="",
+        description="Random secret key configured in .env",
+    )
+    session_inactivity_timeout_minutes: int = Field(default=30, ge=1, le=480)
+    session_absolute_timeout_hours: int = Field(default=12, ge=1, le=72)
+    bcrypt_rounds: int = Field(default=12, ge=10, le=16)
+
+    # Local storage boundaries
+    case_workspaces_root: Path = Path("./storage/cases")
+    reports_output_root: Path = Path("./generated_reports")
+    audit_export_root: Path = Path("./storage/audit_exports")
+
+    # Local AI settings (offline-only)
+    local_ai_backend: str = "llama_cpp"
+    local_models_dir: Path = Path("./models")
+    active_model_filename: str = "qwen2.5-7b-instruct-q4_k_m.gguf"
+    local_ai_context_tokens: int = 4096
+    local_ai_threads: int = 4
+    local_ai_offline_only: bool = True
+
+    # Allowed local origins (Vite dev server & Electron file/custom origin)
+    cors_origins: list[str] = [
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    ]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()

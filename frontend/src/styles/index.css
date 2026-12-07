@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cs-obsidian: #171717;
+  --cs-graphite: #292929;
+  --cs-ivory: #f5f1e8;
+  --cs-champagne: #b99a65;
+  --cs-stone: #a7a196;
+  --cs-crimson: #8d3939;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--cs-obsidian);
+    color: var(--cs-ivory);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  /* Crisp accessible focus rings using Champagne accent */
+  :focus-visible {
+    outline: 2px solid var(--cs-champagne);
+    outline-offset: 2px;
+  }
+
+  /* Subtle dark workstation scrollbars */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--cs-obsidian);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #3d3b37;
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--cs-stone);
+  }
+}

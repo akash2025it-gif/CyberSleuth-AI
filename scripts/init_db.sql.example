@@ -1,0 +1,10 @@
+-- CyberSleuth AI — Local PostgreSQL Bootstrap Script Example
+-- Run as `postgres` superuser after installing PostgreSQL 16 on Windows.
+-- Replace CHANGE_ME_LOCAL_STRONG_PASSWORD before executing.
+
+CREATE ROLE cybersleuth_app WITH LOGIN PASSWORD 'CHANGE_ME_LOCAL_STRONG_PASSWORD';
+CREATE DATABASE cybersleuth_ai OWNER cybersleuth_app ENCODING 'UTF8';
+GRANT ALL PRIVILEGES ON DATABASE cybersleuth_ai TO cybersleuth_app;
+
+\c cybersleuth_ai
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
