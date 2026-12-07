@@ -2,7 +2,8 @@ import { app, BrowserWindow, dialog, ipcMain, session } from "electron";
 import * as path from "node:path";
 
 const DEV_UI_URL = process.env.CYBERSLEUTH_DEV_URL || "http://127.0.0.1:5173";
-const IS_DEV = !app.isPackaged;
+const USE_BUILT_FRONTEND =
+  app.isPackaged || process.env.CYBERSLEUTH_USE_DIST === "1";
 
 function createMainWindow(): BrowserWindow {
   const mainWindow = new BrowserWindow({
@@ -34,7 +35,7 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
-  if (IS_DEV) {
+  if (!USE_BUILT_FRONTEND) {
     void mainWindow.loadURL(DEV_UI_URL);
   } else {
     const prodHtml = path.resolve(__dirname, "../../frontend/dist/index.html");

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     )
     session_inactivity_timeout_minutes: int = Field(default=30, ge=1, le=480)
     session_absolute_timeout_hours: int = Field(default=12, ge=1, le=72)
+    max_failed_login_attempts: int = Field(default=5, ge=3, le=10)
+    account_lockout_minutes: int = Field(default=15, ge=1, le=120)
     bcrypt_rounds: int = Field(default=12, ge=10, le=16)
 
     # Local storage boundaries

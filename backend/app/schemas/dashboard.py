@@ -1,0 +1,130 @@
+"""Pydantic schemas for IO Command Centre and Administrator Dashboard."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.core.rbac import UserRole
+
+
+class SystemReadiness(BaseModel):
+    """Real local workstation infrastructure state."""
+
+    offline_mode: bool
+    database_status: Literal["connected", "not_configured", "unreachable"]
+    model_status: Literal["available", "not_installed"]
+    active_model_filename: str
+    inactivity_timeout_minutes: int
+
+
+class CaseBrief(BaseModel):
+    """Real case summary row for IO Command Centre."""
+
+    id: uuid.UUID
+    crime_number: str
+    title: str
+    police_station: str
+    district: str
+    incident_date: date
+    status: str
+    evidence_folder_assigned: bool
+    updated_at: datetime
+
+
+class ActivityBrief(BaseModel):
+    """Real recent case activity item."""
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    action_type: str
+    summary: str
+    created_at: datetime
+
+
+class PendingEvidenceItem(BaseModel):
+    """Evidence file awaiting IO confirmation or carrying a processing warning."""
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    original_filename: str
+    detected_category: str
+    processing_status: str
+    error_message: str | None
+
+
+class IOCommandCentreResponse(BaseModel):
+    """Authoritative data backing the Investigating Officer Command Centre."""
+
+    active_investigations_count: int
+    total_cases_count: int
+    pending_evidence_reviews_count: int
+    processing_warnings_count: int
+    recent_reports_count: int
+    recent_cases: list[CaseBrief]
+    pending_evidence_items: list[PendingEvidenceItem]
+    recent_activities: list[ActivityBrief]
+    system_readiness: SystemReadiness
+
+
+class AdminUserCreateRequest(BaseModel):
+    """Administrator user provisioning payload."""
+
+    username: str = Field(..., min_length=3, max_length=64)
+    full_name: str = Field(..., min_length=2, max_length=128)
+    password: str = Field(..., min_length=10, max_length=128)
+    role: UserRole
+    badge_number: str | None = Field(default=None, max_length=48)
+    rank_title: str | None = Field(default=None, max_length=64)
+
+
+class AdminUserStatusUpdate(BaseModel):
+    """Activate or deactivate user account."""
+
+    is_active: bool
+
+
+class AdminUserRow(BaseModel):
+    """User directory entry for Administrator Console."""
+
+    id: uuid.UUID
+    username: str
+    full_name: str
+    badge_number: str | None
+    rank_title: str | None
+    role: UserRole
+    is_active: bool
+    failed_login_attempts: int
+    last_login_at: datetime | None
+    created_at: datetime
+
+
+class AuditLogEntryRow(BaseModel):
+    """Read-only view of an append-only audit log record."""
+
+    id: uuid.UUID
+    sequence_no: int
+    actor_username: str
+    actor_role: str
+    action: str
+    resource_type: str
+    resource_id: str | None
+    outcome: str
+    entry_hash: str
+    created_at: datetime
+
+
+class AdminDashboardResponse(BaseModel):
+    """Authoritative data backing the Administrator Dashboard."""
+
+    total_users_count: int
+    active_officers_count: int
+    active_admins_count: int
+    inactive_users_count: int
+    audit_events_count: int
+    system_settings_count: int
+    recent_audit_logs: list[AuditLogEntryRow]
+    system_readiness: SystemReadiness

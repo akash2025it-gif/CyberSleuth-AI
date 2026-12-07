@@ -43,19 +43,16 @@ describe("CyberSleuth AI Design System (Milestone 1)", () => {
     expect(screen.getByText("No Evidence Files")).toBeInTheDocument();
   });
 
-  it("renders CyberSleuth AI workstation foundation without fake case metrics", async () => {
+  it("renders CyberSleuth AI login screen honestly when backend is unreachable", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(
       new Error("offline test"),
     );
 
     render(<App />);
 
-    expect(screen.getByText("CyberSleuth")).toBeInTheDocument();
     expect(
-      screen.getByText("No Active Investigation Cases Loaded"),
+      await screen.findByText("Local Backend Service Unreachable"),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Integrity Alert Preview",
-    );
+    expect(screen.getByText("CyberSleuth")).toBeInTheDocument();
   });
 });

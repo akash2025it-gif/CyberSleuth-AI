@@ -1,248 +1,483 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { LoginScreen } from "./components/auth/LoginScreen";
+import { SessionLockScreen } from "./components/auth/SessionLockScreen";
+import { UnauthorizedScreen } from "./components/auth/UnauthorizedScreen";
+import { IOCommandCentre } from "./components/io/IOCommandCentre";
+import { AdminDashboard } from "./components/admin/AdminDashboard";
+import { UserManagementView } from "./components/admin/UserManagementView";
+import { AuditLogView } from "./components/admin/AuditLogView";
+import {
+  WorkstationShell,
+  type AppRouteKey,
+} from "./components/layout/WorkstationShell";
+import { ModuleReadinessView } from "./components/shared/ModuleReadinessView";
 import { BrandMark } from "./components/layout/BrandMark";
 import {
-  AlertBanner,
-  Badge,
-  Button,
-  DataTable,
-  EmptyState,
-  Input,
-  Panel,
-  StatusPill,
-  type DataTableColumn,
-} from "./components/ui";
-import { PALETTE } from "./design-system/tokens";
-import { fetchSystemHealth } from "./lib/api";
-import type { SystemHealth } from "./types/system";
+  ApiError,
+  fetchAdminDashboard,
+  fetchIoCommandCentre,
+  fetchSessionState,
+  fetchSetupStatus,
+  lockSessionApi,
+  logoutApi,
+} from "./lib/api";
+import type {
+  AdminDashboardData,
+  AuthResponse,
+  IOCommandCentreData,
+  SessionStateResponse,
+  SessionSummary,
+  SetupStatus,
+  UserSummary,
+} from "./types/auth";
 
-interface PaletteTokenRow {
-  name: string;
-  hex: string;
-  usage: string;
+const TOKEN_STORAGE_KEY = "cybersleuth_session_token";
+
+function defaultRouteForRole(user: UserSummary): AppRouteKey {
+  return user.role === "administrator"
+    ? "admin-dashboard"
+    : "io-command-centre";
 }
 
-const PALETTE_ROWS: PaletteTokenRow[] = [
-  {
-    name: "Obsidian",
-    hex: PALETTE.obsidian,
-    usage: "Primary workstation canvas & high-contrast dark ink on Warm Ivory",
-  },
-  {
-    name: "Graphite",
-    hex: PALETTE.graphite,
-    usage: "Elevated forensic panels, navigation rails & modal containers",
-  },
-  {
-    name: "Warm Ivory",
-    hex: PALETTE.warmIvory,
-    usage: "Evidence tables, structured forms & document preview surfaces",
-  },
-  {
-    name: "Champagne",
-    hex: PALETTE.champagne,
-    usage: "Selected actions, active states, focus rings & forensic highlights",
-  },
-  {
-    name: "Stone",
-    hex: PALETTE.stone,
-    usage: "Secondary metadata, table captions & subtle structural borders",
-  },
-  {
-    name: "Muted Crimson",
-    hex: PALETTE.mutedCrimson,
-    usage: "Critical integrity alerts, failed checks & destructive warnings only",
-  },
-];
+function isRoutePermitted(user: UserSummary, route: AppRouteKey): boolean {
+  if (user.role === "administrator") {
+    return route.startsWith("admin-");
+  }
+  return route.startsWith("io-");
+}
 
 export const App: React.FC = () => {
-  const [health, setHealth] = useState<SystemHealth | null>(null);
-  const [healthError, setHealthError] = useState<string | null>(null);
-  const [isChecking, setIsChecking] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState(true);
+  const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
+  const [backendReachable, setBackendReachable] = useState(true);
 
-  const checkHealth = useCallback(async () => {
-    setIsChecking(true);
-    setHealthError(null);
-    const controller = new AbortController();
+  const [token, setToken] = useState<string | null>(() =>
+    window.sessionStorage.getItem(TOKEN_STORAGE_KEY),
+  );
+  const [user, setUser] = useState<UserSummary | null>(null);
+  const [session, setSession] = useState<SessionSummary | null>(null);
+  const [activeRoute, setActiveRoute] = useState<AppRouteKey>("io-command-centre");
+  const [unauthorizedAttempt, setUnauthorizedAttempt] = useState<string | null>(
+    null,
+  );
+
+  // Dashboard data states
+  const [ioData, setIoData] = useState<IOCommandCentreData | null>(null);
+  const [ioLoading, setIoLoading] = useState(false);
+  const [ioError, setIoError] = useState<string | null>(null);
+
+  const [adminData, setAdminData] = useState<AdminDashboardData | null>(null);
+  const [adminLoading, setAdminLoading] = useState(false);
+  const [adminError, setAdminError] = useState<string | null>(null);
+
+  const inactivityTimerRef = useRef<number | null>(null);
+
+  const loadSetup = useCallback(async () => {
     try {
-      const result = await fetchSystemHealth(controller.signal);
-      setHealth(result);
-    } catch (err) {
-      setHealth(null);
-      setHealthError(
-        err instanceof Error
-          ? err.message
-          : "Local FastAPI backend is not running.",
-      );
-    } finally {
-      setIsChecking(false);
+      const status = await fetchSetupStatus();
+      setSetupStatus(status);
+      setBackendReachable(true);
+    } catch {
+      setBackendReachable(false);
+      setSetupStatus(null);
     }
   }, []);
 
+  const clearSessionState = useCallback(() => {
+    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    setToken(null);
+    setUser(null);
+    setSession(null);
+    setIoData(null);
+    setAdminData(null);
+    setUnauthorizedAttempt(null);
+  }, []);
+
+  const handleApiFailure = useCallback(
+    (err: unknown, setError: (msg: string) => void) => {
+      if (err instanceof ApiError) {
+        if (err.status === 423) {
+          setSession((prev) => (prev ? { ...prev, is_locked: true } : prev));
+          return;
+        }
+        if (err.status === 401) {
+          clearSessionState();
+          return;
+        }
+        setError(err.message);
+        return;
+      }
+      setError(err instanceof Error ? err.message : "Unexpected backend error.");
+    },
+    [clearSessionState],
+  );
+
+  const loadIoHome = useCallback(
+    async (authToken: string) => {
+      setIoLoading(true);
+      setIoError(null);
+      try {
+        const data = await fetchIoCommandCentre(authToken);
+        setIoData(data);
+      } catch (err) {
+        handleApiFailure(err, setIoError);
+      } finally {
+        setIoLoading(false);
+      }
+    },
+    [handleApiFailure],
+  );
+
+  const loadAdminHome = useCallback(
+    async (authToken: string) => {
+      setAdminLoading(true);
+      setAdminError(null);
+      try {
+        const data = await fetchAdminDashboard(authToken);
+        setAdminData(data);
+      } catch (err) {
+        handleApiFailure(err, setAdminError);
+      } finally {
+        setAdminLoading(false);
+      }
+    },
+    [handleApiFailure],
+  );
+
+  // Restore session & probe setup status on initial mount
   useEffect(() => {
-    void checkHealth();
-  }, [checkHealth]);
+    let active = true;
+    const bootstrap = async () => {
+      await loadSetup();
+      const stored = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      if (stored) {
+        try {
+          const restored = await fetchSessionState(stored);
+          if (!active) return;
+          setToken(stored);
+          setUser(restored.user);
+          setSession(restored.session);
+          setActiveRoute(defaultRouteForRole(restored.user));
+        } catch {
+          if (!active) return;
+          clearSessionState();
+        }
+      }
+      if (active) {
+        setIsInitializing(false);
+      }
+    };
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [clearSessionState, loadSetup]);
 
-  const columns: DataTableColumn<PaletteTokenRow>[] = [
-    {
-      key: "swatch",
-      header: "Swatch",
-      render: (row) => (
-        <span
-          aria-label={`${row.name} colour swatch`}
-          className="inline-block h-4 w-8 border border-obsidian/30 rounded-sm align-middle"
-          style={{ backgroundColor: row.hex }}
+  // Fetch role-specific home data when authenticated and unlocked
+  useEffect(() => {
+    if (!token || !user || !session || session.is_locked) return;
+    if (user.role === "investigating_officer" && activeRoute === "io-command-centre") {
+      void loadIoHome(token);
+    }
+    if (user.role === "administrator" && activeRoute === "admin-dashboard") {
+      void loadAdminHome(token);
+    }
+  }, [activeRoute, loadAdminHome, loadIoHome, session, token, user]);
+
+  const handleLockSession = useCallback(async () => {
+    if (!token) return;
+    try {
+      const locked = await lockSessionApi(token);
+      setSession(locked.session);
+    } catch {
+      setSession((prev) => (prev ? { ...prev, is_locked: true } : prev));
+    }
+  }, [token]);
+
+  // Configurable inactivity lock timer (30 minutes default from backend session policy)
+  useEffect(() => {
+    if (!token || !session || session.is_locked) {
+      if (inactivityTimerRef.current !== null) {
+        window.clearTimeout(inactivityTimerRef.current);
+      }
+      return;
+    }
+
+    const timeoutMs = Math.max(1, session.inactivity_timeout_minutes) * 60_000;
+
+    const resetTimer = () => {
+      if (inactivityTimerRef.current !== null) {
+        window.clearTimeout(inactivityTimerRef.current);
+      }
+      inactivityTimerRef.current = window.setTimeout(() => {
+        void handleLockSession();
+      }, timeoutMs);
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      "mousedown",
+      "keydown",
+      "scroll",
+      "touchstart",
+    ];
+    events.forEach((evt) => window.addEventListener(evt, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      if (inactivityTimerRef.current !== null) {
+        window.clearTimeout(inactivityTimerRef.current);
+      }
+      events.forEach((evt) => window.removeEventListener(evt, resetTimer));
+    };
+  }, [handleLockSession, session, token]);
+
+  const handleAuthenticated = (auth: AuthResponse) => {
+    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, auth.access_token);
+    setToken(auth.access_token);
+    setUser(auth.user);
+    setSession(auth.session);
+    setUnauthorizedAttempt(null);
+    setActiveRoute(defaultRouteForRole(auth.user));
+  };
+
+  const handleUnlocked = (state: SessionStateResponse) => {
+    setUser(state.user);
+    setSession(state.session);
+  };
+
+  const handleSignOut = async () => {
+    if (token) {
+      try {
+        await logoutApi(token);
+      } catch {
+        // Proceed with local cleanup even if backend already expired the session.
+      }
+    }
+    clearSessionState();
+    await loadSetup();
+  };
+
+  const handleNavigate = (route: AppRouteKey) => {
+    if (!user) return;
+    if (!isRoutePermitted(user, route)) {
+      setUnauthorizedAttempt(route);
+      return;
+    }
+    setUnauthorizedAttempt(null);
+    setActiveRoute(route);
+  };
+
+  if (isInitializing) {
+    return (
+      <div className="min-h-screen bg-obsidian text-ivory flex items-center justify-center p-6">
+        <div className="text-center space-y-4">
+          <BrandMark size={36} />
+          <p className="text-xs font-mono text-stone">
+            Verifying local workstation status...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!token || !user || !session) {
+    return (
+      <LoginScreen
+        setupStatus={setupStatus}
+        backendReachable={backendReachable}
+        onAuthenticated={handleAuthenticated}
+        onBootstrapComplete={loadSetup}
+      />
+    );
+  }
+
+  if (session.is_locked) {
+    return (
+      <SessionLockScreen
+        user={user}
+        token={token}
+        inactivityMinutes={session.inactivity_timeout_minutes}
+        onUnlocked={handleUnlocked}
+        onSignOut={handleSignOut}
+      />
+    );
+  }
+
+  const currentReadiness =
+    user.role === "administrator"
+      ? (adminData?.system_readiness ?? null)
+      : (ioData?.system_readiness ?? null);
+
+  const renderWorkstationContent = () => {
+    if (unauthorizedAttempt) {
+      return (
+        <UnauthorizedScreen
+          currentRole={user.role}
+          attemptedSection={unauthorizedAttempt}
+          onReturnHome={() => {
+            setUnauthorizedAttempt(null);
+            setActiveRoute(defaultRouteForRole(user));
+          }}
         />
-      ),
-    },
-    {
-      key: "name",
-      header: "Token",
-      render: (row) => <span className="font-semibold">{row.name}</span>,
-    },
-    {
-      key: "hex",
-      header: "Hex Value",
-      mono: true,
-      render: (row) => row.hex,
-    },
-    {
-      key: "usage",
-      header: "Workstation Surface Role",
-      render: (row) => row.usage,
-    },
-  ];
+      );
+    }
 
-  const dbPillState: "ok" | "warning" | "critical" =
-    health?.database_status === "connected"
-      ? "ok"
-      : health?.database_status === "not_configured"
-        ? "warning"
-        : "critical";
+    switch (activeRoute) {
+      case "io-command-centre":
+        return (
+          <IOCommandCentre
+            user={user}
+            data={ioData}
+            isLoading={ioLoading}
+            error={ioError}
+            onRefresh={() => void loadIoHome(token)}
+            onNavigate={handleNavigate}
+          />
+        );
+      case "io-cases":
+      case "io-create-case":
+        return (
+          <ModuleReadinessView
+            milestone="Milestone 3"
+            title={
+              activeRoute === "io-create-case"
+                ? "Case Registration & Manual Folder Intake"
+                : "My Investigation Cases"
+            }
+            description="Full case CRUD, status transitions, case reopen history, and native Electron manual folder assignment activate in Milestone 3."
+            capabilities={[
+              "Create isolated cybercrime cases with crime number, incident date, police station, and district.",
+              "Manually select exactly one local evidence folder per case via native desktop dialog.",
+              "Guarantee zero cross-case mixing of evidence records, chats, or analytical memory.",
+            ]}
+            returnLabel="Back to Command Centre"
+            onReturn={() => handleNavigate("io-command-centre")}
+          />
+        );
+      case "io-evidence":
+        return (
+          <ModuleReadinessView
+            milestone="Milestones 4–5"
+            title="Digital Evidence Processing & Intelligence Graph"
+            description="SHA-256 verification, CDR/IPDR/CAF/Bank parsing, chronological timeline, and NetworkX entity graph activate in Milestones 4–5."
+            capabilities={[
+              "Compute SHA-256 on original read-only files before any parsing runs.",
+              "Track every parsed record back to its exact source file and row/page number.",
+              "Detect contact spikes, rapid credit-to-debit movements, and cross-record correlations.",
+            ]}
+            returnLabel="Back to Command Centre"
+            onReturn={() => handleNavigate("io-command-centre")}
+          />
+        );
+      case "io-ai-assistant":
+        return (
+          <ModuleReadinessView
+            milestone="Milestone 6"
+            title="Local Bilingual AI Investigation Assistant"
+            description="Offline llama.cpp inference with Tamil, English, and mixed Tamil-English evidence-grounded Q&A activates in Milestone 6."
+            capabilities={[
+              "Retrieve case-isolated evidence snippets and deterministic database calculations.",
+              "Cite exact case, file, and row/page sources and explicitly refuse when evidence is missing.",
+              "Provide advisory legal guidance requiring Legal Cell verification.",
+            ]}
+            returnLabel="Back to Command Centre"
+            onReturn={() => handleNavigate("io-command-centre")}
+          />
+        );
+      case "io-reports":
+        return (
+          <ModuleReadinessView
+            milestone="Milestone 7"
+            title="Investigation Reports & Draft Generation"
+            description="Bilingual PDF (ReportLab) and DOCX (python-docx) generation with mandatory field validation and SHA-256 provenance activates in Milestone 7."
+            capabilities={[
+              "Generate Investigation Reports, Case Summaries, Telecom/Bank Request Letters, and Email Drafts.",
+              "Preview documents before export and store outputs strictly outside evidence folders.",
+            ]}
+            returnLabel="Back to Command Centre"
+            onReturn={() => handleNavigate("io-command-centre")}
+          />
+        );
+      case "admin-dashboard":
+        return (
+          <AdminDashboard
+            user={user}
+            data={adminData}
+            isLoading={adminLoading}
+            error={adminError}
+            onRefresh={() => void loadAdminHome(token)}
+            onNavigate={handleNavigate}
+          />
+        );
+      case "admin-users":
+        return <UserManagementView token={token} currentUser={user} />;
+      case "admin-audit":
+        return <AuditLogView token={token} />;
+      case "admin-anonymisation":
+        return (
+          <ModuleReadinessView
+            milestone="Milestone 7"
+            title="Explicit & Auditable Data Anonymisation"
+            description="Reviewable PII/telecom masking prior to authorized inter-unit sharing activates in Milestone 7."
+            capabilities={[
+              "Preview proposed redactions before exporting anonymised datasets.",
+              "Record every anonymisation action in the append-only audit ledger.",
+            ]}
+            returnLabel="Back to Admin Dashboard"
+            onReturn={() => handleNavigate("admin-dashboard")}
+          />
+        );
+      case "admin-models":
+        return (
+          <ModuleReadinessView
+            milestone="Milestones 6–7"
+            title="Local AI Model & SHA-256 Governance"
+            description={`Configured offline model: ${
+              adminData?.system_readiness.active_model_filename ??
+              "qwen2.5-7b-instruct-q4_k_m.gguf"
+            } (${adminData?.system_readiness.model_status ?? "not_installed"}).`}
+            capabilities={[
+              "Verify SHA-256 checksums of local GGUF weights before enabling inference.",
+              "Record model release, filename, and checksum in audit logs during AI operations.",
+            ]}
+            returnLabel="Back to Admin Dashboard"
+            onReturn={() => handleNavigate("admin-dashboard")}
+          />
+        );
+      case "admin-config":
+        return (
+          <ModuleReadinessView
+            milestone="Milestone 7"
+            title="Workstation System Health & Configuration"
+            description={`PostgreSQL status: ${
+              adminData?.system_readiness.database_status ?? "checking"
+            } • Offline enforcement: ${
+              adminData?.system_readiness.offline_mode ? "Enabled" : "Local"
+            } • Inactivity Lock: ${
+              adminData?.system_readiness.inactivity_timeout_minutes ?? 30
+            } minutes.`}
+            capabilities={[
+              "Configure session inactivity lock timeout and security thresholds.",
+              "Monitor local database reachability and storage boundaries without cloud dependencies.",
+            ]}
+            returnLabel="Back to Admin Dashboard"
+            onReturn={() => handleNavigate("admin-dashboard")}
+          />
+        );
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-obsidian text-ivory flex flex-col">
-      <header className="border-b border-stone/20 bg-graphite px-6 py-4">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
-          <BrandMark />
-          <div className="flex flex-wrap items-center gap-2.5">
-            <StatusPill
-              label="Mode"
-              value={health ? (health.offline_mode ? "Offline" : "Local") : "Local"}
-              state="ok"
-            />
-            <StatusPill
-              label="PostgreSQL"
-              value={health ? health.database_status : healthError ? "backend offline" : "checking"}
-              state={health ? dbPillState : "warning"}
-            />
-            <StatusPill
-              label="Local AI"
-              value={health ? health.model_status : "unverified"}
-              state={health?.model_status === "available" ? "ok" : "warning"}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              isLoading={isChecking}
-              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={() => void checkHealth()}
-            >
-              Verify Backend
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Badge tone="accent" mono>
-                MILESTONE 1 — FOUNDATION
-              </Badge>
-              <Badge tone="neutral" mono>
-                DESIGN SYSTEM v0.1
-              </Badge>
-            </div>
-            <h1 className="mt-2 text-xl font-semibold tracking-tight text-ivory">
-              Forensic Workstation Design System &amp; Runtime Readiness
-            </h1>
-            <p className="mt-1 text-xs text-stone">
-              Investigation-support platform. Analytical outputs require Investigating Officer verification and never automatically assert guilt.
-            </p>
-          </div>
-        </div>
-
-        {healthError && (
-          <AlertBanner
-            tone="warning"
-            title="Local Backend Service Not Reachable"
-            message={`${healthError}. Start the FastAPI server on 127.0.0.1:8741 to inspect live PostgreSQL and local model availability.`}
-          />
-        )}
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <Panel
-              title="Approved Colour & Evidence Table Surface"
-              subtitle="Warm Ivory (#F5F1E8) table surface engineered for high-contrast evidence scanning."
-            >
-              <DataTable
-                caption="Approved CyberSleuth AI colour palette tokens"
-                columns={columns}
-                rows={PALETTE_ROWS}
-                getRowKey={(row) => row.name}
-              />
-            </Panel>
-
-            <Panel
-              title="Case Workspace Status (Honest Empty State)"
-              subtitle="Authentication (Milestone 2) and Case Management (Milestone 3) have not been activated yet."
-            >
-              <EmptyState
-                icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
-                title="No Active Investigation Cases Loaded"
-                description="CyberSleuth AI never displays fabricated case statistics or placeholder investigation records. Real cases will appear here once authentication and case intake are completed in Milestones 2–3."
-              />
-            </Panel>
-          </div>
-
-          <div className="space-y-6">
-            <Panel
-              title="Form & Alert Primitives"
-              subtitle="Verified accessible inputs, button hierarchy, and forensic alert states."
-            >
-              <div className="space-y-4">
-                <Input
-                  label="Sample Crime Number Format"
-                  placeholder="e.g. CR-2026-0042"
-                  helperText="Read-only design system preview field"
-                  readOnly
-                  value=""
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" size="sm">
-                    Primary Action
-                  </Button>
-                  <Button variant="secondary" size="sm">
-                    Secondary
-                  </Button>
-                  <Button variant="danger" size="sm">
-                    Critical
-                  </Button>
-                </div>
-                <AlertBanner
-                  tone="critical"
-                  title="Integrity Alert Preview"
-                  message="Muted Crimson (#8D3939) is reserved strictly for SHA-256 mismatches, unauthorized access, and critical failures."
-                />
-              </div>
-            </Panel>
-          </div>
-        </div>
-      </main>
-    </div>
+    <WorkstationShell
+      user={user}
+      activeRoute={activeRoute}
+      readiness={currentReadiness}
+      onNavigate={handleNavigate}
+      onLockSession={() => void handleLockSession()}
+      onSignOut={() => void handleSignOut()}
+    >
+      {renderWorkstationContent()}
+    </WorkstationShell>
   );
 };
 

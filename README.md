@@ -13,7 +13,7 @@ CyberSleuth AI is a local, offline-capable desktop investigation workstation des
 | Milestone | Scope | Status |
 |---|---|---|
 | **M1: Foundation** | Repository, architecture, folder structure, DB models & Alembic migrations, design system, Electron shell, base tests | **Completed (Verified)** |
-| **M2: Auth & UI** | Secure login, RBAC enforcement, IO Command Centre, Admin Dashboard, navigation, 30-min inactivity lock | Pending |
+| **M2: Auth & UI** | Secure login, RBAC enforcement, IO Command Centre, Admin Dashboard, navigation, 30-min inactivity lock | **Completed (Verified)** |
 | **M3: Case Management** | Case CRUD, manual evidence folder assignment, case activity & memory isolation | Pending |
 | **M4: Evidence Processing** | File scanner, SHA-256 verification, CDR/IPDR/CAF/Bank parsers, rejection reporting | Pending |
 | **M5: Intelligence** | Contact/financial analysis, cross-record correlation, timeline, NetworkX intelligence graph | Pending |
