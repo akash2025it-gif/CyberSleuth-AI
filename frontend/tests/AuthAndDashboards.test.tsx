@@ -43,7 +43,7 @@ describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
 
     render(<App />);
     expect(
-      await screen.findByText("Initialize Administrator"),
+      await screen.findByText("Initialize Admin"),
     ).toBeInTheDocument();
   });
 
@@ -79,13 +79,13 @@ describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
     });
 
     render(<App />);
-    const userInput = await screen.findByLabelText("Operator Username");
+    const userInput = await screen.findByLabelText("Username");
     const passInput = screen.getByLabelText("Password");
 
     fireEvent.change(userInput, { target: { value: "io_test" } });
     fireEvent.change(passInput, { target: { value: "wrongpass" } });
     fireEvent.click(
-      screen.getByRole("button", { name: /Sign In to Workstation/i }),
+      screen.getByRole("button", { name: /^Sign In$/i }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -168,18 +168,18 @@ describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
     });
 
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("Operator Username"), {
+    fireEvent.change(await screen.findByLabelText("Username"), {
       target: { value: "io_meena" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "OfficerPass#2026" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Sign In to Workstation/i }),
+      screen.getByRole("button", { name: /^Sign In$/i }),
     );
 
     expect(
-      await screen.findByText(/Welcome, Inspector Meena Sundaram/i),
+      await screen.findByText("IO Command Centre"),
     ).toBeInTheDocument();
     expect(
       screen.getByText("No Active Investigations Assigned"),
@@ -247,6 +247,7 @@ describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
           inactive_users_count: 0,
           audit_events_count: 3,
           system_settings_count: 0,
+          recent_users: [],
           recent_audit_logs: [],
           system_readiness: {
             offline_mode: true,
@@ -260,21 +261,21 @@ describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
     });
 
     render(<App />);
-    fireEvent.change(await screen.findByLabelText("Operator Username"), {
+    fireEvent.change(await screen.findByLabelText("Username"), {
       target: { value: "sys_admin" },
     });
     fireEvent.change(screen.getByLabelText("Password"), {
       target: { value: "AdminPass#2026" },
     });
     fireEvent.click(
-      screen.getByRole("button", { name: /Sign In to Workstation/i }),
+      screen.getByRole("button", { name: /^Sign In$/i }),
     );
 
     expect(
-      await screen.findByText(/System Governance & Security Overview/i),
+      await screen.findByText("Administrator Dashboard"),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByText("AI Assistant")).not.toBeInTheDocument();
+      expect(screen.queryByText("Intelligence")).not.toBeInTheDocument();
     });
   });
 });

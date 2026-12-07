@@ -126,5 +126,6 @@ class AdminDashboardResponse(BaseModel):
     inactive_users_count: int
     audit_events_count: int
     system_settings_count: int
+    recent_users: list[AdminUserRow]
     recent_audit_logs: list[AuditLogEntryRow]
     system_readiness: SystemReadiness

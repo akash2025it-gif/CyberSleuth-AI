@@ -288,6 +288,7 @@ def test_strict_rbac_isolation_and_real_dashboards(api_client) -> None:
     assert dash_data["active_officers_count"] == 1
     assert dash_data["active_admins_count"] == 1
     assert dash_data["audit_events_count"] >= 4
+    assert len(dash_data["recent_users"]) == 2
 
     # Deactivating IO revokes active IO session immediately
     deact = client.patch(

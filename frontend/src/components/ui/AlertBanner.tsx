@@ -28,9 +28,9 @@ const ALERT_STYLES: Record<
     role: "status",
   },
   critical: {
-    container: "bg-crimson/15 border-crimson text-ivory",
+    container: "bg-[#2A1515] border-crimson text-ivory",
     icon: (
-      <ShieldAlert className="h-4 w-4 text-crimson shrink-0 mt-0.5" aria-hidden="true" />
+      <ShieldAlert className="h-4 w-4 text-champagne shrink-0 mt-0.5" aria-hidden="true" />
     ),
     role: "alert",
   },

@@ -16,23 +16,27 @@ export const UnauthorizedScreen: React.FC<UnauthorizedScreenProps> = ({
 }) => {
   return (
     <div className="max-w-xl mx-auto py-12">
-      <Panel surface="graphite">
+      <Panel surface="ivory">
         <div className="space-y-4">
           <div className="flex items-center gap-3 text-crimson">
             <ShieldAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
-            <h1 className="text-lg font-semibold text-ivory">
+            <h1 className="text-xl font-serif font-semibold text-obsidian">
               Unauthorized Access Restricted
             </h1>
           </div>
-          <p className="text-xs text-stone leading-relaxed">
+          <p className="text-xs text-obsidian/75 leading-relaxed">
             Your assigned role (
-            <span className="font-mono text-ivory">{currentRole}</span>) does
-            not hold clearance for{" "}
-            <span className="font-mono text-champagne">{attemptedSection}</span>
+            <span className="font-mono font-semibold text-obsidian">
+              {currentRole}
+            </span>
+            ) does not hold clearance for{" "}
+            <span className="font-mono font-semibold text-crimson">
+              {attemptedSection}
+            </span>
             . Separation between Investigating Officer operations and Police
             Administrator controls is strictly enforced by the backend.
           </p>
-          <Button variant="primary" size="md" onClick={onReturnHome}>
+          <Button variant="danger" size="md" onClick={onReturnHome}>
             Return to Permitted Home
           </Button>
         </div>

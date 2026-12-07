@@ -1,10 +1,8 @@
 import React from "react";
 import {
-  Activity,
   Bot,
   Briefcase,
-  Database,
-  FilePlus2,
+  Cpu,
   FileText,
   FolderSearch,
   LayoutDashboard,
@@ -15,8 +13,9 @@ import {
   Shield,
   Users,
 } from "lucide-react";
-import { BrandMark } from "./BrandMark";
-import { Badge, Button, StatusPill } from "../ui";
+import goldJusticeShieldImg from "../../assets/images/gold-justice-shield.png";
+import courthouseBackdropImg from "../../assets/images/courthouse-backdrop.jpg";
+import { Button } from "../ui";
 import { cn } from "../../lib/cn";
 import type { SystemReadiness, UserSummary } from "../../types/auth";
 
@@ -49,32 +48,32 @@ const IO_NAV_ITEMS: NavItem[] = [
   },
   {
     key: "io-cases",
-    label: "My Cases",
+    label: "Cases",
     icon: <Briefcase className="h-4 w-4" aria-hidden="true" />,
   },
   {
-    key: "io-create-case",
-    label: "Create Case",
-    icon: <FilePlus2 className="h-4 w-4" aria-hidden="true" />,
-    badge: "M3",
-  },
-  {
     key: "io-evidence",
-    label: "Evidence & Graph",
+    label: "Evidence",
     icon: <FolderSearch className="h-4 w-4" aria-hidden="true" />,
-    badge: "M4–5",
+    badge: "M4",
   },
   {
     key: "io-ai-assistant",
-    label: "AI Assistant",
+    label: "Intelligence",
     icon: <Bot className="h-4 w-4" aria-hidden="true" />,
-    badge: "M6",
+    badge: "M5–6",
   },
   {
     key: "io-reports",
-    label: "Reports & Drafts",
+    label: "Reports",
     icon: <FileText className="h-4 w-4" aria-hidden="true" />,
     badge: "M7",
+  },
+  {
+    key: "io-create-case",
+    label: "New Case",
+    icon: <Settings className="h-4 w-4" aria-hidden="true" />,
+    badge: "M3",
   },
 ];
 
@@ -86,28 +85,28 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   {
     key: "admin-users",
-    label: "User Management",
+    label: "Users",
     icon: <Users className="h-4 w-4" aria-hidden="true" />,
   },
   {
     key: "admin-audit",
-    label: "Audit Log Viewer",
+    label: "Audit Logs",
     icon: <ScrollText className="h-4 w-4" aria-hidden="true" />,
   },
   {
     key: "admin-anonymisation",
-    label: "Data Anonymisation",
+    label: "Anonymisation",
     icon: <Shield className="h-4 w-4" aria-hidden="true" />,
     badge: "M7",
   },
   {
     key: "admin-models",
-    label: "Local AI Models",
-    icon: <Bot className="h-4 w-4" aria-hidden="true" />,
+    label: "AI Status",
+    icon: <Cpu className="h-4 w-4" aria-hidden="true" />,
   },
   {
     key: "admin-config",
-    label: "System Health & Config",
+    label: "System Settings",
     icon: <Settings className="h-4 w-4" aria-hidden="true" />,
   },
 ];
@@ -133,81 +132,97 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
 }) => {
   const isAdmin = user.role === "administrator";
   const navItems = isAdmin ? ADMIN_NAV_ITEMS : IO_NAV_ITEMS;
-  const currentNav = navItems.find((item) => item.key === activeRoute);
 
-  const dbState: "ok" | "warning" | "critical" =
-    readiness?.database_status === "connected"
-      ? "ok"
-      : readiness?.database_status === "not_configured"
-        ? "warning"
-        : "critical";
+  const nowLabel = new Date().toLocaleString("en-IN", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 
   return (
-    <div className="h-screen overflow-hidden bg-obsidian text-ivory flex">
-      {/* Fixed Left Forensic Navigation Rail */}
-      <aside className="w-64 h-full shrink-0 bg-graphite border-r border-stone/20 flex flex-col justify-between overflow-y-auto">
+    <div className="h-screen overflow-hidden bg-ivory text-obsidian flex">
+      {/* Dark Obsidian Left Sidebar matching approved CyberSleuth AI mockup */}
+      <aside className="w-60 h-full shrink-0 bg-obsidian text-ivory border-r border-stone/20 flex flex-col justify-between">
         <div>
-          <div className="px-5 py-4 border-b border-stone/15">
-            <BrandMark
-              size={30}
-              subtitle={isAdmin ? "Administration Console" : "Investigation Unit"}
+          {/* Brand Lockup with Gold Justice Shield */}
+          <div className="px-5 py-5 border-b border-stone/15 flex items-center gap-3">
+            <img
+              src={goldJusticeShieldImg}
+              alt="CyberSleuth AI Shield"
+              className="h-9 w-auto object-contain shrink-0"
             />
+            <div className="leading-tight">
+              <span className="block font-serif text-lg font-semibold tracking-tight text-ivory">
+                CyberSleuth AI
+              </span>
+              <span className="block text-[10px] font-mono uppercase tracking-wider text-champagne">
+                {isAdmin ? "Admin Console" : "Investigation Unit"}
+              </span>
+            </div>
           </div>
 
-          <div className="px-4 py-4">
-            <p className="px-2 pb-2 text-[10px] font-mono uppercase tracking-[0.18em] text-stone">
-              {isAdmin ? "Administrator Workspace" : "Investigating Officer"}
-            </p>
-            <nav aria-label="Primary Workstation Navigation" className="space-y-1">
-              {navItems.map((item) => {
-                const isActive = item.key === activeRoute;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => onNavigate(item.key)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "w-full flex items-center justify-between px-3 py-2.5 text-xs rounded-sm border-l-2 transition-colors duration-150 text-left",
-                      isActive
-                        ? "bg-obsidian border-champagne text-ivory font-medium"
-                        : "border-transparent text-stone hover:text-ivory hover:bg-obsidian/45",
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <span className={isActive ? "text-champagne" : "text-stone"}>
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
+          {/* Role-Scoped Navigation Menu */}
+          <nav
+            aria-label="Primary Workstation Navigation"
+            className="px-3 py-4 space-y-1"
+          >
+            {navItems.map((item) => {
+              const isActive = item.key === activeRoute;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => onNavigate(item.key)}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] rounded-sm transition-colors duration-150 text-left",
+                    isActive
+                      ? "bg-crimson/85 text-ivory font-medium border-l-2 border-champagne shadow-sm"
+                      : "text-stone hover:text-ivory hover:bg-graphite/70",
+                  )}
+                >
+                  <span className="flex items-center gap-3">
+                    <span className={isActive ? "text-ivory" : "text-stone"}>
+                      {item.icon}
                     </span>
-                    {item.badge && (
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 bg-obsidian/80 border border-stone/25 text-stone rounded-sm">
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-          </div>
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge && (
+                    <span className="font-mono text-[10px] px-1.5 py-0.5 bg-graphite/90 border border-stone/25 text-stone rounded-sm">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
         </div>
 
-        {/* Bottom Operator Identity & Session Controls */}
-        <div className="p-4 border-t border-stone/15 space-y-3 bg-obsidian/35">
-          <div className="space-y-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-ivory truncate">
-                {user.full_name}
-              </span>
-              <Badge tone="accent" mono>
-                {isAdmin ? "ADMIN" : "IO"}
-              </Badge>
+        {/* Bottom Operator Identity + Lock / Sign Out */}
+        <div className="p-4 border-t border-stone/15 space-y-3 bg-graphite/40">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-full bg-graphite border border-champagne/60 flex items-center justify-center text-xs font-semibold text-champagne shrink-0">
+              {user.full_name
+                .split(" ")
+                .map((p) => p[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()}
             </div>
-            <p className="text-[11px] font-mono text-stone truncate">
-              @{user.username}
-              {user.badge_number ? ` • ${user.badge_number}` : ""}
-            </p>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ivory truncate">
+                {user.full_name}
+              </p>
+              <p className="text-[11px] text-stone truncate">
+                {isAdmin ? "Police Administrator" : "Investigating Officer"}
+              </p>
+            </div>
           </div>
+
           <div className="grid grid-cols-2 gap-2">
             <Button
               variant="secondary"
@@ -229,48 +244,44 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-14 border-b border-stone/20 bg-graphite/70 px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Activity className="h-4 w-4 text-champagne shrink-0" aria-hidden="true" />
-            <span className="text-xs font-mono uppercase tracking-wider text-stone">
-              {isAdmin ? "Admin" : "IO"}
-            </span>
-            <span className="text-stone/50">/</span>
-            <span className="text-sm font-semibold text-ivory truncate">
-              {currentNav?.label ?? "Workstation"}
-            </span>
-          </div>
+      {/* Main Warm Ivory Canvas with Subtle Courthouse Watermark */}
+      <div className="relative flex-1 min-w-0 flex flex-col bg-ivory overflow-hidden">
+        <img
+          src={courthouseBackdropImg}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-0 right-0 h-full w-[55%] object-cover object-right opacity-45"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(90deg, rgba(245,241,232,0.98) 0%, rgba(245,241,232,0.88) 60%, rgba(245,241,232,0.62) 100%)",
+          }}
+        />
 
-          <div className="flex items-center gap-2">
-            <StatusPill
-              label="Mode"
-              value={readiness?.offline_mode ? "Offline" : "Local"}
-              state="ok"
+        {/* Subtle Top Utility Strip */}
+        <header className="relative z-10 h-12 px-8 flex items-center justify-end gap-4 text-[11px] font-mono text-obsidian/70 border-b border-stone/25">
+          <span>{nowLabel}</span>
+          <span className="inline-flex items-center gap-1.5 text-obsidian font-medium">
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-champagne"
             />
-            <StatusPill
-              label="DB"
-              value={readiness?.database_status ?? "checking"}
-              state={readiness ? dbState : "warning"}
-            />
-            <StatusPill
-              label="Local AI"
-              value={
-                readiness?.model_status === "available"
-                  ? "Ready"
-                  : "Not Installed"
-              }
-              state={readiness?.model_status === "available" ? "ok" : "warning"}
-            />
-            <span className="hidden xl:inline-flex items-center gap-1.5 text-[11px] font-mono text-stone pl-2 border-l border-stone/20">
-              <Database className="h-3 w-3 text-champagne" aria-hidden="true" />
-              Lock: {readiness?.inactivity_timeout_minutes ?? 30}m
-            </span>
-          </div>
+            Online (Local)
+          </span>
+          <span className="hidden sm:inline text-obsidian/65">
+            DB: {readiness?.database_status ?? "checking"}
+          </span>
+          <span className="hidden md:inline text-obsidian/65">
+            Lock: {readiness?.inactivity_timeout_minutes ?? 30}m
+          </span>
         </header>
 
-        <main className="flex-1 p-6 lg:p-8 overflow-y-auto">{children}</main>
+        <main className="relative z-10 flex-1 px-8 py-6 overflow-y-auto">
+          {children}
+        </main>
       </div>
     </div>
   );

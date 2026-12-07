@@ -168,14 +168,16 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-ivory">User Management</h1>
-          <p className="text-xs text-stone mt-1">
+          <h1 className="text-3xl font-serif font-semibold text-obsidian">
+            User Management
+          </h1>
+          <p className="text-sm text-obsidian/70 mt-1">
             Provision Investigating Officer and Administrator accounts with
             bcrypt hashing and auditable role separation.
           </p>
         </div>
         <Button
-          variant="secondary"
+          variant="ivory"
           size="sm"
           isLoading={isLoading}
           leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -195,6 +197,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
           <Panel
+            surface="ivory"
             title="Workstation Accounts"
             subtitle="All changes immediately take effect and revoke sessions on deactivation."
           >

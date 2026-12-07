@@ -95,16 +95,16 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-ivory">
+          <h1 className="text-3xl font-serif font-semibold text-obsidian">
             Append-Only Audit Log Viewer
           </h1>
-          <p className="text-xs text-stone mt-1">
+          <p className="text-sm text-obsidian/70 mt-1">
             Immutable, SHA-256 hash-chained workstation activity ledger. CSV/JSON
             signed audit export activates in Milestone 7.
           </p>
         </div>
         <Button
-          variant="secondary"
+          variant="ivory"
           size="sm"
           isLoading={isLoading}
           leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -119,6 +119,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
       )}
 
       <Panel
+        surface="ivory"
         title="Recorded Audit Chain"
         subtitle="Newest entries appear first; database triggers block UPDATE and DELETE operations on PostgreSQL."
       >

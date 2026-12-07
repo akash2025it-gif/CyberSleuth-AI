@@ -21,6 +21,13 @@ const config: Config = {
           "-apple-system",
           "sans-serif",
         ],
+        serif: [
+          "Georgia",
+          "Cambria",
+          "Times New Roman",
+          "Times",
+          "serif",
+        ],
         mono: [
           "Cascadia Mono",
           "JetBrains Mono",

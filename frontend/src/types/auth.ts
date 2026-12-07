@@ -121,6 +121,7 @@ export interface AdminDashboardData {
   inactive_users_count: number;
   audit_events_count: number;
   system_settings_count: number;
+  recent_users: AdminUserRow[];
   recent_audit_logs: AuditLogEntryRow[];
   system_readiness: SystemReadiness;
 }

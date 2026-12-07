@@ -81,6 +81,9 @@ def get_admin_dashboard(
         db.execute(select(func.count(SystemSetting.key))).scalar_one() or 0
     )
 
+    recent_users = db.execute(
+        select(User).order_by(User.created_at.desc()).limit(6)
+    ).scalars().all()
     recent_logs = db.execute(
         select(AuditLog).order_by(AuditLog.sequence_no.desc()).limit(12)
     ).scalars().all()
@@ -96,6 +99,7 @@ def get_admin_dashboard(
         inactive_users_count=inactive_users,
         audit_events_count=count_audit_logs(db),
         system_settings_count=settings_count,
+        recent_users=[_to_admin_user_row(u) for u in recent_users],
         recent_audit_logs=[
             AuditLogEntryRow(
                 id=entry.id,
