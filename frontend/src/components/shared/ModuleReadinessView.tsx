@@ -26,7 +26,7 @@ export const ModuleReadinessView: React.FC<ModuleReadinessViewProps> = ({
           <Badge tone="ivory" mono>
             SCHEDULED IN {milestone.toUpperCase()}
           </Badge>
-          <h1 className="mt-2 text-3xl font-serif font-semibold text-obsidian">
+          <h1 className="mt-2 text-3xl font-sans font-bold text-obsidian">
             {title}
           </h1>
           <p className="mt-1 text-sm text-obsidian/70 leading-relaxed">

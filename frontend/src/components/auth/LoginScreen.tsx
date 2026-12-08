@@ -5,8 +5,9 @@ import {
   Eye,
   EyeOff,
   Lock,
+  LogIn,
+  ShieldCheck,
   User as UserIcon,
-  WifiOff,
 } from "lucide-react";
 import investigationSceneImg from "../../assets/images/left-investigation-scene.jpg";
 import goldJusticeShieldImg from "../../assets/images/gold-justice-shield.png";
@@ -20,6 +21,34 @@ import {
 } from "../../lib/api";
 import type { AuthResponse, SetupStatus } from "../../types/auth";
 import type { SystemHealth } from "../../types/system";
+
+const REMEMBERED_USERNAME_KEY = "cybersleuth_remembered_username";
+
+function readRememberedUsername(): string {
+  try {
+    if (typeof window !== "undefined" && typeof window.localStorage?.getItem === "function") {
+      return window.localStorage.getItem(REMEMBERED_USERNAME_KEY) || "";
+    }
+  } catch {
+    // Ignore storage restriction errors in sandboxed/test contexts
+  }
+  return "";
+}
+
+function writeRememberedUsername(username: string | null): void {
+  try {
+    if (typeof window === "undefined" || typeof window.localStorage?.setItem !== "function") {
+      return;
+    }
+    if (username) {
+      window.localStorage.setItem(REMEMBERED_USERNAME_KEY, username);
+    } else {
+      window.localStorage.removeItem(REMEMBERED_USERNAME_KEY);
+    }
+  } catch {
+    // Ignore storage restriction errors in sandboxed/test contexts
+  }
+}
 
 interface LoginScreenProps {
   setupStatus: SetupStatus | null;
@@ -36,7 +65,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const isBootstrapMode = Boolean(setupStatus?.requires_initial_setup);
 
-  const [username, setUsername] = useState("");
+  const [username, setUsername] = useState(() => readRememberedUsername());
+  const [rememberMe, setRememberMe] = useState(() =>
+    Boolean(readRememberedUsername()),
+  );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
@@ -46,6 +78,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [health, setHealth] = useState<SystemHealth | null>(null);
 
@@ -60,6 +93,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleLoginSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setErrorMessage(null);
+    setInfoMessage(null);
     setSuccessMessage(null);
 
     if (!username.trim() || !password) {
@@ -71,10 +105,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
     setIsSubmitting(true);
     try {
+      const cleanUsername = username.trim();
       const auth = await loginWithCredentials({
-        username: username.trim(),
+        username: cleanUsername,
         password,
       });
+      writeRememberedUsername(rememberMe ? cleanUsername : null);
       onAuthenticated(auth);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -92,6 +128,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleBootstrapSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setErrorMessage(null);
+    setInfoMessage(null);
     setSuccessMessage(null);
 
     if (!username.trim() || !fullName.trim() || !password) {
@@ -133,103 +170,101 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setupStatus?.database_status ??
     (backendReachable ? "checking" : "unreachable");
 
-  const localAiStatusLabel = backendReachable
-    ? "Local AI Ready"
-    : "Local AI Standby";
-  const modelWeightsLabel =
-    health?.model_status === "available" ? "Weights: Loaded" : "Weights: Pending";
+  const localAiStatusLabel = !backendReachable
+    ? "Local AI Standby"
+    : health?.model_status === "available"
+      ? "Local AI Ready"
+      : "Local AI Ready (Offline)";
 
   return (
     <div className="relative h-screen w-full overflow-hidden bg-ivory text-obsidian flex flex-col">
       {/* Main Diagonal Split Canvas */}
       <div className="relative flex-1 min-h-0 flex">
-        {/* Right Warm Ivory Panel with Subtle Courthouse Architectural Backdrop */}
+        {/* Right Warm Ivory Panel with Subtle Courthouse Columns Backdrop */}
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 w-full lg:w-[66%] bg-ivory overflow-hidden"
+          className="absolute inset-y-0 right-0 w-full lg:w-[58%] bg-ivory overflow-hidden"
         >
           <img
             src={courthouseBackdropImg}
             alt=""
-            className="h-full w-full object-cover object-right opacity-75 select-none pointer-events-none"
+            className="h-full w-full object-cover object-right opacity-80 select-none pointer-events-none"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(circle at 52% 48%, rgba(245, 241, 232, 0.90) 0%, rgba(245, 241, 232, 0.52) 68%, rgba(245, 241, 232, 0.25) 100%)",
+                "radial-gradient(circle at 46% 48%, rgba(245, 241, 232, 0.90) 0%, rgba(245, 241, 232, 0.45) 68%, rgba(245, 241, 232, 0.18) 100%)",
             }}
           />
         </div>
 
-        {/* Left Cinematic Forensic Photograph Panel with Diagonal Split */}
+        {/* Diagonal Burgundy Ribbon & Cream Bevel Seam matching exact reference */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[63%] h-full z-10"
+        >
+          <polygon points="94.5,0 97.6,0 75.6,100 72.5,100" fill="#4B1919" />
+          <polygon points="97.6,0 99.6,0 77.6,100 75.6,100" fill="#EDE4D3" />
+        </svg>
+
+        {/* Left Full Photographic Investigation Panel with Diagonal Cut */}
         <aside
           aria-label="CyberSleuth AI Forensic Backdrop"
-          className="hidden lg:block relative w-[49%] h-full shrink-0 z-10 overflow-hidden bg-obsidian"
+          className="hidden lg:block relative w-[60%] h-full shrink-0 z-10 overflow-hidden bg-obsidian"
           style={{
-            clipPath: "polygon(0 0, 100% 0, 88% 100%, 0 100%)",
+            clipPath: "polygon(0 0, 99.2% 0, 76.2% 100%, 0 100%)",
           }}
         >
           <img
             src={investigationSceneImg}
-            alt="Forensic investigation desk with magnifying glass over fingerprint, caution tape, and evidence photographs"
-            className="h-full w-full object-cover object-bottom select-none"
+            alt="Forensic investigation desk with Lady Justice statue, police caution tape, evidence photographs, and magnifying glass over latent fingerprint"
+            className="h-full w-full object-cover object-center select-none"
           />
 
-          {/* Moody vignette concentrated on top-center behind logo so foreground fingerprint & caution tape stay sharp */}
+          {/* Moody vignette focusing upper-center dark space for crisp branding while keeping foreground fingerprint sharp */}
           <div
             aria-hidden="true"
             className="absolute inset-0 pointer-events-none"
             style={{
               background:
-                "linear-gradient(180deg, rgba(23,23,23,0.92) 0%, rgba(23,23,23,0.68) 42%, rgba(23,23,23,0.16) 76%, rgba(23,23,23,0.45) 100%)",
+                "radial-gradient(ellipse at 45% 28%, rgba(16,16,16,0.78) 0%, rgba(16,16,16,0.38) 52%, rgba(16,16,16,0.22) 100%)",
             }}
           />
 
-          {/* Centered Upper-Middle Gold Justice Shield & Brand Lockup */}
-          <div className="absolute top-[11%] left-0 right-[10%] flex flex-col items-center text-center px-8 space-y-3">
+          {/* Centered Gold Justice Shield & Brand Wordmark */}
+          <div className="absolute top-[11%] left-[6%] right-[18%] flex flex-col items-center text-center space-y-3">
             <img
               src={goldJusticeShieldImg}
               alt="CyberSleuth AI Gold Justice Shield"
-              className="h-24 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.8)]"
+              className="h-24 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
             />
             <div className="space-y-1.5">
-              <h2 className="text-4xl font-serif font-semibold tracking-tight text-ivory drop-shadow-sm">
-                CyberSleuth AI
+              <h2 className="text-[40px] leading-none font-sans font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
+                CyberSleuth{" "}
+                <span className="text-champagne">AI</span>
               </h2>
-              <p className="text-sm text-ivory/85 tracking-wide">
+              <p className="text-sm text-ivory/90 tracking-wide">
                 Digital Forensics &amp; Investigation
               </p>
-              <p className="text-xs font-medium text-champagne tracking-[0.12em] pt-1">
-                Investigate &bull; Analyse &bull; Solve
-              </p>
+              <div className="flex items-center justify-center gap-3 pt-1.5">
+                <span className="h-px w-10 bg-champagne/65" />
+                <p className="text-xs font-medium text-champagne tracking-[0.12em]">
+                  Investigate &bull; Analyse &bull; Solve
+                </p>
+                <span className="h-px w-10 bg-champagne/65" />
+              </div>
             </div>
           </div>
         </aside>
 
-        {/* Champagne Hairline Diagonal Seam Overlay */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[49%] h-full z-20"
-        >
-          <line
-            x1="100"
-            y1="0"
-            x2="88"
-            y2="100"
-            stroke="#B99A65"
-            strokeWidth="0.4"
-          />
-        </svg>
-
-        {/* Right Warm Ivory Authentication Area */}
-        <main className="relative z-20 flex-1 flex items-center justify-center px-6 py-8 lg:pl-0 lg:pr-10">
-          <div className="w-full max-w-[390px] space-y-5">
-            {/* Editorial Serif Heading */}
+        {/* Right Warm Ivory Login Area */}
+        <main className="relative z-20 flex-1 flex items-center justify-center px-6 py-8 lg:-ml-10 lg:pr-14">
+          <div className="w-full max-w-[360px] space-y-5">
             <div className="text-center space-y-1.5">
-              <h1 className="text-[34px] leading-tight font-serif font-semibold text-obsidian tracking-tight">
+              <h1 className="text-[32px] leading-tight font-sans font-bold text-obsidian tracking-tight">
                 {isBootstrapMode ? "Initialize Admin" : "Welcome Back"}
               </h1>
               <p className="text-sm text-obsidian/70">
@@ -264,6 +299,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               />
             )}
 
+            {infoMessage && (
+              <AlertBanner
+                tone="info"
+                title="Credential Assistance"
+                message={infoMessage}
+              />
+            )}
+
             {successMessage && (
               <AlertBanner
                 tone="success"
@@ -287,6 +330,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Administrator Username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  className="rounded-md"
                   required
                 />
                 <Input
@@ -296,6 +340,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Full Name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
+                  className="rounded-md"
                   required
                 />
                 <Input
@@ -305,6 +350,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Service / Badge ID (Optional)"
                   value={badgeNumber}
                   onChange={(e) => setBadgeNumber(e.target.value)}
+                  className="rounded-md"
                 />
                 <Input
                   label="Password"
@@ -316,6 +362,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Password (min 10 chars, upper/lower/digit)"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  className="rounded-md"
                   required
                 />
                 <Input
@@ -328,6 +375,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Confirm Password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="rounded-md"
                   required
                 />
                 <label className="flex items-center gap-2 text-xs text-obsidian/75 cursor-pointer select-none">
@@ -345,7 +393,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   size="lg"
                   isLoading={isSubmitting}
                   disabled={!backendReachable}
-                  className="w-full h-11 shadow-sm"
+                  className="w-full h-11 rounded-md shadow-sm bg-[#672323] hover:bg-[#531B1B]"
                 >
                   Provision Administrator
                 </Button>
@@ -365,6 +413,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   placeholder="Username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                  className="rounded-md shadow-sm"
                   required
                 />
 
@@ -379,7 +428,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     placeholder="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pr-10"
+                    className="pr-10 rounded-md shadow-sm"
                     required
                   />
                   <button
@@ -398,13 +447,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-obsidian/70 pt-0.5">
-                  <span className="font-mono text-[11px]">
-                    30m inactivity lock
-                  </span>
-                  <span className="text-crimson font-medium">
-                    Authorized Access Only
-                  </span>
+                <div className="flex items-center justify-between text-xs pt-0.5">
+                  <label className="flex items-center gap-2 text-obsidian/80 cursor-pointer select-none font-medium">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded-sm border-stone/60 accent-[#672323]"
+                    />
+                    Remember Me
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setInfoMessage(
+                        "Password resets are offline-only and require verification by your Police Administrator.",
+                      )
+                    }
+                    className="font-medium text-[#702525] hover:underline"
+                  >
+                    Forgot Password?
+                  </button>
                 </div>
 
                 <Button
@@ -413,21 +477,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   size="lg"
                   isLoading={isSubmitting}
                   disabled={!backendReachable}
-                  className="w-full h-11 text-sm font-semibold tracking-wide shadow-sm"
+                  leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+                  className="w-full h-11 rounded-md text-sm font-semibold tracking-wide shadow-sm bg-[#672323] hover:bg-[#531B1B] border-[#672323]"
                 >
                   Sign In
                 </Button>
               </form>
             )}
 
-            <div className="space-y-2 pt-1 text-center">
-              <div className="flex items-center gap-3 text-[11px] text-obsidian/45">
-                <span className="h-px flex-1 bg-stone/45" />
+            <div className="space-y-3 pt-1 text-center">
+              <div className="flex items-center gap-3 text-xs text-obsidian/55">
+                <span className="h-px flex-1 bg-stone/40" />
                 <span>or</span>
-                <span className="h-px flex-1 bg-stone/45" />
+                <span className="h-px flex-1 bg-stone/40" />
               </div>
-              <p className="text-[11px] text-obsidian/70 tracking-wide">
-                Secure. Trusted. For a Safer Tomorrow.
+              <p className="inline-flex items-center justify-center gap-1.5 text-xs text-obsidian/75">
+                <ShieldCheck className="h-4 w-4 text-obsidian/65" aria-hidden="true" />
+                <span>Secure. Trusted. For a Safer Tomorrow.</span>
               </p>
             </div>
           </div>
@@ -435,40 +501,37 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       </div>
 
       {/* Bottom Workstation System Status Bar */}
-      <footer className="relative z-30 h-10 bg-obsidian text-ivory border-t border-champagne/35 px-6 flex items-center justify-between text-[11px] font-mono">
-        <div className="flex items-center gap-5">
+      <footer className="relative z-30 h-9 bg-[#121212] text-ivory border-t border-stone/20 px-6 flex items-center justify-between text-[11px] font-sans">
+        <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
-                backendReachable ? "bg-champagne" : "bg-crimson"
+                backendReachable ? "bg-[#4BA86B]" : "bg-crimson"
               }`}
             />
-            <span className="text-ivory">
+            <span className="text-ivory font-medium">
               {backendReachable ? "System Online" : "System Offline"}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 text-stone">
+          <span className="text-stone/40">|</span>
+
+          <div className="flex items-center gap-1.5 text-ivory/90">
             <Cpu className="h-3.5 w-3.5 text-champagne" aria-hidden="true" />
-            <span className="text-ivory">{localAiStatusLabel}</span>
-            <span className="hidden lg:inline text-stone/80">
-              ({modelWeightsLabel})
-            </span>
+            <span>{localAiStatusLabel}</span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2 text-stone">
-            <Database className="h-3.5 w-3.5 text-champagne" aria-hidden="true" />
+          <span className="hidden sm:inline text-stone/40">|</span>
+
+          <div className="hidden sm:flex items-center gap-1.5 text-stone font-mono text-[10.5px]">
+            <Database className="h-3 w-3 text-champagne" aria-hidden="true" />
             <span>DB: {dbStatus}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-4 text-stone">
-          <span className="hidden md:inline-flex items-center gap-1.5">
-            <WifiOff className="h-3 w-3 text-champagne" aria-hidden="true" />
-            Offline Localhost (127.0.0.1)
-          </span>
-          <span className="text-champagne">CyberSleuth AI v0.1</span>
+        <div className="text-stone font-mono text-[11px]">
+          CyberSleuth AI v1.0.0
         </div>
       </footer>
     </div>

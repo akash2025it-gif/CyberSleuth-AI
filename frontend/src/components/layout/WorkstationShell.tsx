@@ -156,8 +156,8 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
               className="h-9 w-auto object-contain shrink-0"
             />
             <div className="leading-tight">
-              <span className="block font-serif text-lg font-semibold tracking-tight text-ivory">
-                CyberSleuth AI
+              <span className="block font-sans text-lg font-bold tracking-tight text-ivory">
+                CyberSleuth <span className="text-champagne">AI</span>
               </span>
               <span className="block text-[10px] font-mono uppercase tracking-wider text-champagne">
                 {isAdmin ? "Admin Console" : "Investigation Unit"}

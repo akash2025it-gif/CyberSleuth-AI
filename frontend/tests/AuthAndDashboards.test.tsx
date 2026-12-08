@@ -12,6 +12,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe("CyberSleuth AI Milestone 2 Authentication & Dashboards", () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    if (typeof window.localStorage?.clear === "function") {
+      window.localStorage.clear();
+    }
     vi.restoreAllMocks();
   });
 

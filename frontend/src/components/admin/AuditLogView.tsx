@@ -95,7 +95,7 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-semibold text-obsidian">
+          <h1 className="text-3xl font-sans font-bold text-obsidian">
             Append-Only Audit Log Viewer
           </h1>
           <p className="text-sm text-obsidian/70 mt-1">

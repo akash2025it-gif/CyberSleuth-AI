@@ -85,7 +85,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Header matching approved Administrator Dashboard mockup */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-semibold text-obsidian tracking-tight">
+          <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
             Administrator Dashboard
           </h1>
           <p className="text-sm text-obsidian/70 mt-1">

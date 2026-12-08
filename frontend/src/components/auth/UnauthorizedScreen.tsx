@@ -20,7 +20,7 @@ export const UnauthorizedScreen: React.FC<UnauthorizedScreenProps> = ({
         <div className="space-y-4">
           <div className="flex items-center gap-3 text-crimson">
             <ShieldAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
-            <h1 className="text-xl font-serif font-semibold text-obsidian">
+            <h1 className="text-xl font-sans font-bold text-obsidian">
               Unauthorized Access Restricted
             </h1>
           </div>
