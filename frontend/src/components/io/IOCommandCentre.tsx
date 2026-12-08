@@ -33,6 +33,8 @@ interface IOCommandCentreProps {
   error: string | null;
   onRefresh: () => void;
   onNavigate: (route: AppRouteKey) => void;
+  onOpenCase: (caseId: string) => void;
+  onCreateNewCase: () => void;
 }
 
 export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
@@ -42,6 +44,8 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
   error,
   onRefresh,
   onNavigate,
+  onOpenCase,
+  onCreateNewCase,
 }) => {
   const recentCases = data?.recent_cases ?? [];
   const pendingItems = data?.pending_evidence_items ?? [];
@@ -52,7 +56,15 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
       key: "crime_number",
       header: "Case No.",
       mono: true,
-      render: (row) => <span className="font-semibold">{row.crime_number}</span>,
+      render: (row) => (
+        <button
+          type="button"
+          onClick={() => onOpenCase(row.id)}
+          className="font-semibold text-obsidian hover:text-crimson hover:underline text-left"
+        >
+          {row.crime_number}
+        </button>
+      ),
     },
     {
       key: "title",
@@ -122,7 +134,11 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
         aria-label="Investigation Metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => onNavigate("io-cases")}
+          className="text-left bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)] hover:shadow-[0_4px_16px_rgba(23,23,23,0.09)] transition-shadow"
+        >
           <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-obsidian shrink-0">
             <FolderOpen className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -132,9 +148,13 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
               {data ? data.total_cases_count : "—"}
             </p>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
+        <button
+          type="button"
+          onClick={() => onNavigate("io-cases")}
+          className="text-left bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)] hover:shadow-[0_4px_16px_rgba(23,23,23,0.09)] transition-shadow"
+        >
           <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -144,9 +164,9 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
               {data ? data.active_investigations_count : "—"}
             </p>
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
+        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
           <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
             <Clock className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -160,7 +180,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
           </div>
         </div>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
+        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
           <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-crimson shrink-0">
             <AlertTriangle className="h-5 w-5" aria-hidden="true" />
           </div>
@@ -176,7 +196,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
       {/* Main 2-Column Content: Recent Cases + Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-6">
-          <section className="bg-white/85 border border-stone/35 rounded-sm shadow-sm overflow-hidden">
+          <section className="bg-white/90 border border-stone/40 rounded-lg shadow-[0_2px_10px_rgba(23,23,23,0.05)] overflow-hidden">
             <div className="px-5 py-4 border-b border-stone/25 flex items-center justify-between">
               <h2 className="text-base font-semibold text-obsidian">
                 Recent Cases
@@ -203,7 +223,8 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
                       variant="danger"
                       size="md"
                       leftIcon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
-                      onClick={() => onNavigate("io-create-case")}
+                      onClick={onCreateNewCase}
+                      className="bg-[#672323] hover:bg-[#531B1B]"
                     >
                       New Case
                     </Button>
@@ -289,9 +310,9 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             <Button
               variant="danger"
               size="lg"
-              className="w-full"
+              className="w-full bg-[#672323] hover:bg-[#531B1B]"
               leftIcon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
-              onClick={() => onNavigate("io-create-case")}
+              onClick={onCreateNewCase}
             >
               New Case
             </Button>

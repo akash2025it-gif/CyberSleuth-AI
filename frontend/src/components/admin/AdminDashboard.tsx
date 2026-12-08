@@ -128,7 +128,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         aria-label="Administrator Metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
+        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
           <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-obsidian shrink-0">
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>

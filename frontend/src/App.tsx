@@ -3,6 +3,9 @@ import { LoginScreen } from "./components/auth/LoginScreen";
 import { SessionLockScreen } from "./components/auth/SessionLockScreen";
 import { UnauthorizedScreen } from "./components/auth/UnauthorizedScreen";
 import { IOCommandCentre } from "./components/io/IOCommandCentre";
+import { CaseManagementView } from "./components/cases/CaseManagementView";
+import { CaseDetailView } from "./components/cases/CaseDetailView";
+import { AssignEvidenceFolderView } from "./components/cases/AssignEvidenceFolderView";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { UserManagementView } from "./components/admin/UserManagementView";
 import { AuditLogView } from "./components/admin/AuditLogView";
@@ -15,6 +18,7 @@ import { BrandMark } from "./components/layout/BrandMark";
 import {
   ApiError,
   fetchAdminDashboard,
+  fetchCaseDetail,
   fetchIoCommandCentre,
   fetchSessionState,
   fetchSetupStatus,
@@ -61,6 +65,15 @@ export const App: React.FC = () => {
     null,
   );
 
+  // Milestone 3 Case Navigation Context
+  const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [openCreateCaseModal, setOpenCreateCaseModal] = useState(false);
+  const [folderCaseContext, setFolderCaseContext] = useState<{
+    id: string;
+    crimeNumber: string;
+    existingFolderPath: string | null;
+  } | null>(null);
+
   // Dashboard data states
   const [ioData, setIoData] = useState<IOCommandCentreData | null>(null);
   const [ioLoading, setIoLoading] = useState(false);
@@ -90,6 +103,8 @@ export const App: React.FC = () => {
     setSession(null);
     setIoData(null);
     setAdminData(null);
+    setSelectedCaseId(null);
+    setFolderCaseContext(null);
     setUnauthorizedAttempt(null);
   }, []);
 
@@ -144,7 +159,6 @@ export const App: React.FC = () => {
     [handleApiFailure],
   );
 
-  // Restore session & probe setup status on initial mount
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
@@ -173,7 +187,6 @@ export const App: React.FC = () => {
     };
   }, [clearSessionState, loadSetup]);
 
-  // Fetch role-specific home data when authenticated and unlocked
   useEffect(() => {
     if (!token || !user || !session || session.is_locked) return;
     if (user.role === "investigating_officer" && activeRoute === "io-command-centre") {
@@ -194,7 +207,6 @@ export const App: React.FC = () => {
     }
   }, [token]);
 
-  // Configurable inactivity lock timer (30 minutes default from backend session policy)
   useEffect(() => {
     if (!token || !session || session.is_locked) {
       if (inactivityTimerRef.current !== null) {
@@ -204,7 +216,6 @@ export const App: React.FC = () => {
     }
 
     const timeoutMs = Math.max(1, session.inactivity_timeout_minutes) * 60_000;
-
     const resetTimer = () => {
       if (inactivityTimerRef.current !== null) {
         window.clearTimeout(inactivityTimerRef.current);
@@ -250,7 +261,7 @@ export const App: React.FC = () => {
       try {
         await logoutApi(token);
       } catch {
-        // Proceed with local cleanup even if backend already expired the session.
+        // Proceed with local cleanup
       }
     }
     clearSessionState();
@@ -264,7 +275,33 @@ export const App: React.FC = () => {
       return;
     }
     setUnauthorizedAttempt(null);
+    if (route === "io-create-case") {
+      setOpenCreateCaseModal(true);
+      setActiveRoute("io-cases");
+      return;
+    }
     setActiveRoute(route);
+  };
+
+  const handleOpenCase = (caseId: string) => {
+    setSelectedCaseId(caseId);
+    setActiveRoute("io-case-detail");
+  };
+
+  const handleStartAssignFolder = async (caseId: string) => {
+    if (!token) return;
+    try {
+      const detail = await fetchCaseDetail(token, caseId);
+      setSelectedCaseId(caseId);
+      setFolderCaseContext({
+        id: detail.id,
+        crimeNumber: detail.crime_number,
+        existingFolderPath: detail.evidence_folder_path,
+      });
+      setActiveRoute("io-assign-folder");
+    } catch (err) {
+      handleApiFailure(err, setIoError);
+    }
   };
 
   if (isInitializing) {
@@ -332,53 +369,84 @@ export const App: React.FC = () => {
             error={ioError}
             onRefresh={() => void loadIoHome(token)}
             onNavigate={handleNavigate}
+            onOpenCase={handleOpenCase}
+            onCreateNewCase={() => {
+              setOpenCreateCaseModal(true);
+              setActiveRoute("io-cases");
+            }}
           />
         );
       case "io-cases":
       case "io-create-case":
         return (
-          <ModuleReadinessView
-            milestone="Milestone 3"
-            title={
-              activeRoute === "io-create-case"
-                ? "Case Registration & Manual Folder Intake"
-                : "My Investigation Cases"
-            }
-            description="Full case CRUD, status transitions, case reopen history, and native Electron manual folder assignment activate in Milestone 3."
-            capabilities={[
-              "Create isolated cybercrime cases with crime number, incident date, police station, and district.",
-              "Manually select exactly one local evidence folder per case via native desktop dialog.",
-              "Guarantee zero cross-case mixing of evidence records, chats, or analytical memory.",
-            ]}
-            returnLabel="Back to Command Centre"
-            onReturn={() => handleNavigate("io-command-centre")}
+          <CaseManagementView
+            token={token}
+            openCreateModalInitially={openCreateCaseModal}
+            onConsumeCreateFlag={() => setOpenCreateCaseModal(false)}
+            onSelectCase={handleOpenCase}
+            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+          />
+        );
+      case "io-case-detail":
+        return selectedCaseId ? (
+          <CaseDetailView
+            token={token}
+            caseId={selectedCaseId}
+            onBackToCases={() => setActiveRoute("io-cases")}
+            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+          />
+        ) : (
+          <CaseManagementView
+            token={token}
+            onSelectCase={handleOpenCase}
+            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+          />
+        );
+      case "io-assign-folder":
+        return folderCaseContext ? (
+          <AssignEvidenceFolderView
+            token={token}
+            caseId={folderCaseContext.id}
+            crimeNumber={folderCaseContext.crimeNumber}
+            existingFolderPath={folderCaseContext.existingFolderPath}
+            onAssigned={() => {
+              setActiveRoute("io-case-detail");
+            }}
+            onCancel={() => {
+              setActiveRoute(selectedCaseId ? "io-case-detail" : "io-cases");
+            }}
+          />
+        ) : (
+          <CaseManagementView
+            token={token}
+            onSelectCase={handleOpenCase}
+            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
           />
         );
       case "io-evidence":
         return (
           <ModuleReadinessView
-            milestone="Milestones 4–5"
-            title="Digital Evidence Processing & Intelligence Graph"
-            description="SHA-256 verification, CDR/IPDR/CAF/Bank parsing, chronological timeline, and NetworkX entity graph activate in Milestones 4–5."
+            milestone="Milestone 4"
+            title="Digital Evidence Inventory & Parsing"
+            description="SHA-256 pre-parse verification, file classification confirmation, and structured CDR/IPDR/CAF/Bank parsing activate in Milestone 4."
             capabilities={[
-              "Compute SHA-256 on original read-only files before any parsing runs.",
-              "Track every parsed record back to its exact source file and row/page number.",
-              "Detect contact spikes, rapid credit-to-debit movements, and cross-record correlations.",
+              "Scan assigned case evidence folders in read-only mode without modifying original files.",
+              "Compute SHA-256 digests and track every parsed row back to its exact source file and row/page.",
+              "Isolate file-level failures with explicit rejection counts and zero silent drops.",
             ]}
-            returnLabel="Back to Command Centre"
-            onReturn={() => handleNavigate("io-command-centre")}
+            returnLabel="Open Case Directory"
+            onReturn={() => handleNavigate("io-cases")}
           />
         );
       case "io-ai-assistant":
         return (
           <ModuleReadinessView
-            milestone="Milestone 6"
-            title="Local Bilingual AI Investigation Assistant"
-            description="Offline llama.cpp inference with Tamil, English, and mixed Tamil-English evidence-grounded Q&A activates in Milestone 6."
+            milestone="Milestones 5–6"
+            title="Intelligence Graph & Local AI Assistant"
+            description="NetworkX entity graphs, contact/financial correlation, and bilingual Tamil/English offline llama.cpp investigation chat activate in Milestones 5–6."
             capabilities={[
-              "Retrieve case-isolated evidence snippets and deterministic database calculations.",
-              "Cite exact case, file, and row/page sources and explicitly refuse when evidence is missing.",
-              "Provide advisory legal guidance requiring Legal Cell verification.",
+              "Inspect chronological timelines and source-backed entity relationships.",
+              "Query case-isolated evidence in Tamil, English, or mixed Tamil-English with row/page citations.",
             ]}
             returnLabel="Back to Command Centre"
             onReturn={() => handleNavigate("io-command-centre")}

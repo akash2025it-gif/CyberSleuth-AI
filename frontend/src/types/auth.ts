@@ -114,6 +114,64 @@ export interface AuditLogEntryRow {
   created_at: string;
 }
 
+export interface CaseActivityItem {
+  id: string;
+  case_id: string;
+  actor_id: string;
+  action_type: string;
+  summary: string;
+  details_json: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface CaseListItem {
+  id: string;
+  crime_number: string;
+  incident_date: string;
+  police_station: string;
+  district: string;
+  title: string;
+  description: string;
+  status: string;
+  evidence_folder_path: string | null;
+  reopened_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CaseListResponse {
+  items: CaseListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface CaseDetailResponse {
+  id: string;
+  crime_number: string;
+  incident_date: string;
+  police_station: string;
+  district: string;
+  title: string;
+  description: string;
+  status: string;
+  assigned_officer_id: string;
+  evidence_folder_path: string | null;
+  reopened_count: number;
+  closed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  activities: CaseActivityItem[];
+}
+
+export interface FolderValidationResponse {
+  is_valid: boolean;
+  normalized_path: string;
+  file_count: number;
+  reason: string | null;
+}
+
 export interface AdminDashboardData {
   total_users_count: number;
   active_officers_count: number;

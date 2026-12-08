@@ -3,6 +3,9 @@ import type {
   AdminUserRow,
   AuditLogEntryRow,
   AuthResponse,
+  CaseDetailResponse,
+  CaseListResponse,
+  FolderValidationResponse,
   IOCommandCentreData,
   SessionStateResponse,
   SetupStatus,
@@ -195,6 +198,113 @@ export function fetchAdminAuditLogs(
     {
       method: "GET",
       token,
+    },
+  );
+}
+
+export function fetchCases(
+  token: string,
+  params: { q?: string; status?: string; page?: number; pageSize?: number } = {},
+): Promise<CaseListResponse> {
+  const qs = new URLSearchParams();
+  if (params.q) qs.set("q", params.q);
+  if (params.status && params.status !== "all") qs.set("status", params.status);
+  qs.set("page", String(params.page ?? 1));
+  qs.set("page_size", String(params.pageSize ?? 8));
+  return requestJson<CaseListResponse>(`/api/v1/cases?${qs.toString()}`, {
+    method: "GET",
+    token,
+  });
+}
+
+export function createCaseApi(
+  token: string,
+  payload: {
+    crime_number: string;
+    incident_date: string;
+    police_station: string;
+    district: string;
+    title: string;
+    description: string;
+  },
+): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>("/api/v1/cases", {
+    method: "POST",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchCaseDetail(
+  token: string,
+  caseId: string,
+): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(`/api/v1/cases/${caseId}`, {
+    method: "GET",
+    token,
+  });
+}
+
+export function updateCaseApi(
+  token: string,
+  caseId: string,
+  payload: {
+    incident_date?: string;
+    police_station?: string;
+    district?: string;
+    title?: string;
+    description?: string;
+  },
+): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(`/api/v1/cases/${caseId}`, {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function changeCaseStatusApi(
+  token: string,
+  caseId: string,
+  payload: { status: string; reason: string },
+): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(`/api/v1/cases/${caseId}/status`, {
+    method: "PATCH",
+    token,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function validateEvidenceFolderApi(
+  token: string,
+  caseId: string,
+  folderPath: string,
+): Promise<FolderValidationResponse> {
+  return requestJson<FolderValidationResponse>(
+    `/api/v1/cases/${caseId}/validate-folder`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify({ folder_path: folderPath }),
+    },
+  );
+}
+
+export function assignEvidenceFolderApi(
+  token: string,
+  caseId: string,
+  folderPath: string,
+  confirmReassign = false,
+): Promise<CaseDetailResponse> {
+  return requestJson<CaseDetailResponse>(
+    `/api/v1/cases/${caseId}/evidence-folder`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify({
+        folder_path: folderPath,
+        confirm_reassign: confirmReassign,
+      }),
     },
   );
 }

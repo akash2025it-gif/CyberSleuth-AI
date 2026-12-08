@@ -22,6 +22,8 @@ import type { SystemReadiness, UserSummary } from "../../types/auth";
 export type AppRouteKey =
   | "io-command-centre"
   | "io-cases"
+  | "io-case-detail"
+  | "io-assign-folder"
   | "io-create-case"
   | "io-evidence"
   | "io-ai-assistant"
@@ -171,7 +173,12 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
             className="px-3 py-4 space-y-1"
           >
             {navItems.map((item) => {
-              const isActive = item.key === activeRoute;
+              const isActive =
+                item.key === activeRoute ||
+                (item.key === "io-cases" &&
+                  (activeRoute === "io-case-detail" ||
+                    activeRoute === "io-assign-folder" ||
+                    activeRoute === "io-create-case"));
               return (
                 <button
                   key={item.key}
@@ -179,10 +186,10 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
                   onClick={() => onNavigate(item.key)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] rounded-sm transition-colors duration-150 text-left",
+                    "w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] rounded-md transition-all duration-150 text-left",
                     isActive
-                      ? "bg-crimson/85 text-ivory font-medium border-l-2 border-champagne shadow-sm"
-                      : "text-stone hover:text-ivory hover:bg-graphite/70",
+                      ? "bg-gradient-to-r from-[#6D2323] to-[#561B1B] text-ivory font-medium border-l-2 border-champagne shadow-sm"
+                      : "text-stone hover:text-ivory hover:bg-graphite/75",
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -250,14 +257,14 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
           src={courthouseBackdropImg}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 right-0 h-full w-[55%] object-cover object-right opacity-45"
+          className="pointer-events-none select-none absolute top-0 right-0 h-full w-[58%] object-cover object-right opacity-75"
         />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "linear-gradient(90deg, rgba(245,241,232,0.98) 0%, rgba(245,241,232,0.88) 60%, rgba(245,241,232,0.62) 100%)",
+              "linear-gradient(90deg, rgba(245,241,232,0.96) 0%, rgba(245,241,232,0.82) 62%, rgba(245,241,232,0.48) 100%)",
           }}
         />
 

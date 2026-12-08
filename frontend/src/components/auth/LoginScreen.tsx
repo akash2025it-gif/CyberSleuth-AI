@@ -188,26 +188,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
           <img
             src={courthouseBackdropImg}
             alt=""
-            className="h-full w-full object-cover object-right opacity-80 select-none pointer-events-none"
+            className="h-full w-full object-cover object-right opacity-95 select-none pointer-events-none"
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                "radial-gradient(circle at 46% 48%, rgba(245, 241, 232, 0.90) 0%, rgba(245, 241, 232, 0.45) 68%, rgba(245, 241, 232, 0.18) 100%)",
+                "radial-gradient(circle at 46% 48%, rgba(245, 241, 232, 0.84) 0%, rgba(245, 241, 232, 0.38) 65%, rgba(245, 241, 232, 0.12) 100%)",
             }}
           />
         </div>
 
-        {/* Diagonal Burgundy Ribbon & Cream Bevel Seam matching exact reference */}
+        {/* Diagonal Burgundy Ribbon & Soft Depth Shadow Seam matching exact reference */}
         <svg
           aria-hidden="true"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[63%] h-full z-10"
+          className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[63%] h-full z-10 drop-shadow-[10px_0_18px_rgba(23,23,23,0.22)]"
         >
-          <polygon points="94.5,0 97.6,0 75.6,100 72.5,100" fill="#4B1919" />
-          <polygon points="97.6,0 99.6,0 77.6,100 75.6,100" fill="#EDE4D3" />
+          <polygon points="94.5,0 97.4,0 75.4,100 72.5,100" fill="#4B1919" />
+          <polygon points="97.4,0 99.6,0 77.6,100 75.4,100" fill="#ECE2CE" />
         </svg>
 
         {/* Left Full Photographic Investigation Panel with Diagonal Cut */}
