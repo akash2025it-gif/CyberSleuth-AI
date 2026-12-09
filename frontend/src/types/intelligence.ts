@@ -1,0 +1,203 @@
+export interface SourceCitationItem {
+  record_type: string;
+  record_id: string;
+  evidence_file_id?: string | null;
+  filename: string;
+  raw_reference: string;
+  sha256_prefix?: string | null;
+  fact_classification:
+    | "direct_evidence"
+    | "analytical_indicator"
+    | "ambiguous_identity";
+  excerpt: string;
+}
+
+export interface ContactFrequencyItem {
+  phone_number: string;
+  subscriber_name: string | null;
+  identity_status: "caf_linked" | "unverified";
+  total_calls: number;
+  incoming_calls: number;
+  outgoing_calls: number;
+  other_calls: number;
+  total_duration_seconds: number;
+  night_calls_count: number;
+  first_contact: string | null;
+  last_contact: string | null;
+  sample_citations: SourceCitationItem[];
+}
+
+export interface HourlyActivityBucket {
+  hour: number;
+  call_count: number;
+  total_duration_seconds: number;
+}
+
+export interface DailyActivityBucket {
+  date: string;
+  call_count: number;
+  night_call_count: number;
+  total_duration_seconds: number;
+  is_spike: boolean;
+}
+
+export interface DeviceOrIdentifierSummary {
+  identifier_type: "phone" | "imei" | "imsi" | "ip_address" | "bank_account";
+  value: string;
+  occurrence_count: number;
+  associated_entities: string[];
+  ambiguity_warning: string | null;
+  sample_citations: SourceCitationItem[];
+}
+
+export interface CorrelationFindingItem {
+  correlation_type: string;
+  classification: "direct_evidence" | "analytical_indicator";
+  title: string;
+  description: string;
+  time_delta_seconds: number | null;
+  amount_inr: string | null;
+  confidence_note: string;
+  citations: SourceCitationItem[];
+}
+
+export interface SubjectProfileItem {
+  identifier: string;
+  identifier_type: string;
+  linked_names: string[];
+  identity_verified: boolean;
+  identity_note: string;
+  linked_imeis: string[];
+  linked_accounts: string[];
+  total_calls: number;
+  total_bank_debits_inr: string;
+  total_bank_credits_inr: string;
+  citations: SourceCitationItem[];
+}
+
+export interface IntelligenceOverviewResponse {
+  case_id: string;
+  crime_number: string;
+  analysis_scope_note: string;
+  completeness: {
+    cdr_count: number;
+    ipdr_count: number;
+    caf_count: number;
+    bank_count: number;
+    document_extract_count: number;
+    missing_sources: string[];
+    warnings: string[];
+  };
+  window_filter: {
+    start_date: string | null;
+    end_date: string | null;
+    start_hour: number;
+    end_hour: number;
+    correlation_window_minutes: number;
+  };
+  subject_profiles: SubjectProfileItem[];
+  top_contacts: ContactFrequencyItem[];
+  hourly_activity: HourlyActivityBucket[];
+  daily_activity: DailyActivityBucket[];
+  night_window_calls_count: number;
+  night_window_citations: SourceCitationItem[];
+  repeated_identifiers: DeviceOrIdentifierSummary[];
+  correlations: CorrelationFindingItem[];
+  financial_summary: {
+    transaction_count: number;
+    total_debits_inr: string;
+    total_credits_inr: string;
+    upi_transaction_count: number;
+  };
+}
+
+export type GraphNodeType =
+  | "phone"
+  | "person"
+  | "imei"
+  | "imsi"
+  | "ip_address"
+  | "bank_account"
+  | "transaction";
+
+export interface GraphNodeItem {
+  id: string;
+  node_type: GraphNodeType;
+  label: string;
+  subtitle: string | null;
+  degree: number;
+  x: number;
+  y: number;
+  ambiguity_warning: string | null;
+  source_records: SourceCitationItem[];
+}
+
+export interface GraphEdgeItem {
+  id: string;
+  source: string;
+  target: string;
+  edge_type: string;
+  classification:
+    | "direct_evidence"
+    | "analytical_indicator"
+    | "ambiguous_identity";
+  weight: number;
+  label: string;
+  confidence_note: string;
+  supporting_sources: SourceCitationItem[];
+}
+
+export interface RelationshipGraphResponse {
+  case_id: string;
+  crime_number: string;
+  total_nodes: number;
+  total_edges: number;
+  nodes: GraphNodeItem[];
+  edges: GraphEdgeItem[];
+  ambiguity_notices: string[];
+  missing_data_notice: string | null;
+}
+
+export interface InvestigationGuidanceResponse {
+  case_id: string;
+  crime_number: string;
+  executive_summary: string;
+  disclaimer: string;
+  key_findings: Array<{
+    category: "direct_evidence" | "analytical_indicator" | "data_gap";
+    title: string;
+    detail: string;
+    citations: SourceCitationItem[];
+  }>;
+  missing_information: string[];
+  next_steps: string[];
+  suggested_questions: Array<{ language: string; question: string }>;
+}
+
+export interface LocalModelStatusResponse {
+  offline_only: boolean;
+  local_ai_backend: string;
+  active_model_filename: string;
+  model_file_present: boolean;
+  runtime_installed: boolean;
+  llm_available: boolean;
+  model_sha256: string | null;
+  status_message: string;
+}
+
+export interface InvestigationChatResponse {
+  case_id: string;
+  crime_number: string;
+  user_message_id: string;
+  assistant_message_id: string;
+  detected_language: "en" | "ta" | "mixed";
+  answer: string;
+  evidence_facts: string[];
+  analytical_indicators: string[];
+  hypotheses_and_gaps: string[];
+  citations: SourceCitationItem[];
+  unsupported_or_insufficient: boolean;
+  prompt_injection_blocked: boolean;
+  model_status: LocalModelStatusResponse;
+  model_metadata: Record<string, unknown>;
+}

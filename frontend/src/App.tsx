@@ -7,6 +7,7 @@ import { CaseManagementView } from "./components/cases/CaseManagementView";
 import { CaseDetailView } from "./components/cases/CaseDetailView";
 import { AssignEvidenceFolderView } from "./components/cases/AssignEvidenceFolderView";
 import { EvidenceWorkspaceView } from "./components/evidence/EvidenceWorkspaceView";
+import { IntelligenceWorkspaceView } from "./components/intelligence/IntelligenceWorkspaceView";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { UserManagementView } from "./components/admin/UserManagementView";
 import { AuditLogView } from "./components/admin/AuditLogView";
@@ -435,16 +436,10 @@ export const App: React.FC = () => {
         );
       case "io-ai-assistant":
         return (
-          <ModuleReadinessView
-            milestone="Milestones 5–6"
-            title="Intelligence Graph & Local AI Assistant"
-            description="NetworkX entity graphs, contact/financial correlation, and bilingual Tamil/English offline llama.cpp investigation chat activate in Milestones 5–6."
-            capabilities={[
-              "Inspect chronological timelines and source-backed entity relationships.",
-              "Query case-isolated evidence in Tamil, English, or mixed Tamil-English with row/page citations.",
-            ]}
-            returnLabel="Back to Command Centre"
-            onReturn={() => handleNavigate("io-command-centre")}
+          <IntelligenceWorkspaceView
+            token={token}
+            initialCaseId={selectedCaseId}
+            onOpenCases={() => handleNavigate("io-cases")}
           />
         );
       case "io-reports":

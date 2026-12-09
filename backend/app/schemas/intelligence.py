@@ -1,0 +1,205 @@
+"""Pydantic schemas for Milestone 5: Evidence Intelligence, Relationship Graph, Guidance & Chat."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, Field
+
+
+class SourceCitationItem(BaseModel):
+    record_type: str
+    record_id: str
+    evidence_file_id: str | None = None
+    filename: str
+    raw_reference: str
+    sha256_prefix: str | None = None
+    fact_classification: Literal["direct_evidence", "analytical_indicator", "ambiguous_identity"] = (
+        "direct_evidence"
+    )
+    excerpt: str
+
+
+class ContactFrequencyItem(BaseModel):
+    phone_number: str
+    subscriber_name: str | None = None
+    identity_status: Literal["caf_linked", "unverified"] = "unverified"
+    total_calls: int
+    incoming_calls: int
+    outgoing_calls: int
+    other_calls: int
+    total_duration_seconds: int
+    night_calls_count: int
+    first_contact: datetime | None = None
+    last_contact: datetime | None = None
+    sample_citations: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class HourlyActivityBucket(BaseModel):
+    hour: int
+    call_count: int
+    total_duration_seconds: int
+
+
+class DailyActivityBucket(BaseModel):
+    date: str
+    call_count: int
+    night_call_count: int
+    total_duration_seconds: int
+    is_spike: bool = False
+
+
+class DeviceOrIdentifierSummary(BaseModel):
+    identifier_type: Literal["phone", "imei", "imsi", "ip_address", "bank_account"]
+    value: str
+    occurrence_count: int
+    associated_entities: list[str] = Field(default_factory=list)
+    ambiguity_warning: str | None = None
+    sample_citations: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class CorrelationFindingItem(BaseModel):
+    correlation_type: Literal[
+        "cdr_ipdr_temporal",
+        "call_before_transaction",
+        "rapid_credit_debit",
+        "repeated_round_transfer",
+        "shared_device_or_ip",
+    ]
+    classification: Literal["direct_evidence", "analytical_indicator"] = "analytical_indicator"
+    title: str
+    description: str
+    time_delta_seconds: int | None = None
+    amount_inr: str | None = None
+    confidence_note: str
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class SubjectProfileItem(BaseModel):
+    identifier: str
+    identifier_type: str
+    linked_names: list[str] = Field(default_factory=list)
+    identity_verified: bool = False
+    identity_note: str
+    linked_imeis: list[str] = Field(default_factory=list)
+    linked_accounts: list[str] = Field(default_factory=list)
+    total_calls: int = 0
+    total_bank_debits_inr: str = "0.00"
+    total_bank_credits_inr: str = "0.00"
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class CaseCompletenessItem(BaseModel):
+    cdr_count: int
+    ipdr_count: int
+    caf_count: int
+    bank_count: int
+    document_extract_count: int
+    missing_sources: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class IntelligenceOverviewResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    analysis_scope_note: str
+    completeness: CaseCompletenessItem
+    window_filter: dict[str, Any]
+    subject_profiles: list[SubjectProfileItem] = Field(default_factory=list)
+    top_contacts: list[ContactFrequencyItem] = Field(default_factory=list)
+    hourly_activity: list[HourlyActivityBucket] = Field(default_factory=list)
+    daily_activity: list[DailyActivityBucket] = Field(default_factory=list)
+    night_window_calls_count: int = 0
+    night_window_citations: list[SourceCitationItem] = Field(default_factory=list)
+    repeated_identifiers: list[DeviceOrIdentifierSummary] = Field(default_factory=list)
+    correlations: list[CorrelationFindingItem] = Field(default_factory=list)
+    financial_summary: dict[str, Any] = Field(default_factory=dict)
+
+
+class GraphNodeItem(BaseModel):
+    id: str
+    node_type: Literal["phone", "person", "imei", "imsi", "ip_address", "bank_account", "transaction"]
+    label: str
+    subtitle: str | None = None
+    degree: int = 0
+    x: float = 0.0
+    y: float = 0.0
+    ambiguity_warning: str | None = None
+    source_records: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class GraphEdgeItem(BaseModel):
+    id: str
+    source: str
+    target: str
+    edge_type: str
+    classification: Literal["direct_evidence", "analytical_indicator", "ambiguous_identity"]
+    weight: int = 1
+    label: str
+    confidence_note: str
+    supporting_sources: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class RelationshipGraphResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    total_nodes: int
+    total_edges: int
+    nodes: list[GraphNodeItem] = Field(default_factory=list)
+    edges: list[GraphEdgeItem] = Field(default_factory=list)
+    ambiguity_notices: list[str] = Field(default_factory=list)
+    missing_data_notice: str | None = None
+
+
+class GuidanceFindingItem(BaseModel):
+    category: Literal["direct_evidence", "analytical_indicator", "data_gap"]
+    title: str
+    detail: str
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+
+
+class InvestigationGuidanceResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    executive_summary: str
+    disclaimer: str
+    key_findings: list[GuidanceFindingItem] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+    next_steps: list[str] = Field(default_factory=list)
+    suggested_questions: list[dict[str, str]] = Field(default_factory=list)
+
+
+class LocalModelStatusResponse(BaseModel):
+    offline_only: bool
+    local_ai_backend: str
+    active_model_filename: str
+    model_file_present: bool
+    runtime_installed: bool
+    llm_available: bool
+    model_sha256: str | None = None
+    status_message: str
+
+
+class InvestigationChatRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)
+    language: Literal["auto", "en", "ta", "mixed"] = "auto"
+    require_llm_narrative: bool = False
+
+
+class InvestigationChatResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    user_message_id: uuid.UUID
+    assistant_message_id: uuid.UUID
+    detected_language: Literal["en", "ta", "mixed"]
+    answer: str
+    evidence_facts: list[str] = Field(default_factory=list)
+    analytical_indicators: list[str] = Field(default_factory=list)
+    hypotheses_and_gaps: list[str] = Field(default_factory=list)
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+    unsupported_or_insufficient: bool = False
+    prompt_injection_blocked: bool = False
+    model_status: LocalModelStatusResponse
+    model_metadata: dict[str, Any] = Field(default_factory=dict)

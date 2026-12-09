@@ -47,6 +47,7 @@ def add_case_conversation_message(
     content: str,
     language: str = "en",
     source_refs: list[dict] | None = None,
+    model_metadata: dict | None = None,
 ) -> CaseConversationMessage:
     """Persist a case-specific conversation message and record audit trail."""
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
@@ -68,6 +69,7 @@ def add_case_conversation_message(
         content=clean_content,
         language=clean_lang,
         source_refs_json=source_refs,
+        model_metadata_json=model_metadata,
     )
     db.add(msg)
     db.flush()

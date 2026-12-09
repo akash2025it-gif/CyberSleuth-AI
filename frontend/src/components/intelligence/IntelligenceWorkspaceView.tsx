@@ -1,0 +1,830 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+  AlertTriangle,
+  Bot,
+  Briefcase,
+  Compass,
+  Cpu,
+  GitFork,
+  MessageSquare,
+  RefreshCw,
+  Send,
+  ShieldAlert,
+  TrendingUp,
+} from "lucide-react";
+import { AlertBanner, Badge, Button, EmptyState } from "../ui";
+import {
+  fetchCaseMemory,
+  fetchCases,
+  fetchIntelligenceOverviewApi,
+  fetchInvestigationGuidanceApi,
+  fetchLocalModelStatusApi,
+  fetchRelationshipGraphApi,
+  sendInvestigationChatApi,
+} from "../../lib/api";
+import type {
+  CaseConversationMessageItem,
+  CaseListItem,
+} from "../../types/auth";
+import type {
+  GraphNodeType,
+  IntelligenceOverviewResponse,
+  InvestigationChatResponse,
+  InvestigationGuidanceResponse,
+  LocalModelStatusResponse,
+  RelationshipGraphResponse,
+} from "../../types/intelligence";
+import { RelationshipGraphPanel } from "./RelationshipGraphPanel";
+
+interface IntelligenceWorkspaceViewProps {
+  token: string;
+  initialCaseId: string | null;
+  onOpenCases: () => void;
+}
+
+type IntelligenceTab = "analysis" | "graph" | "chat" | "guidance";
+
+export const IntelligenceWorkspaceView: React.FC<
+  IntelligenceWorkspaceViewProps
+> = ({ token, initialCaseId, onOpenCases }) => {
+  const [cases, setCases] = useState<CaseListItem[]>([]);
+  const [selectedCaseId, setSelectedCaseId] = useState<string>(
+    initialCaseId ?? "",
+  );
+  const [activeTab, setActiveTab] = useState<IntelligenceTab>("analysis");
+
+  const [isLoadingCases, setIsLoadingCases] = useState(true);
+  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Analytics & Filters (FR-8)
+  const [overview, setOverview] = useState<IntelligenceOverviewResponse | null>(
+    null,
+  );
+  const [startHour, setStartHour] = useState<number>(22);
+  const [endHour, setEndHour] = useState<number>(5);
+  const [windowMinutes, setWindowMinutes] = useState<number>(30);
+
+  // Relationship Graph
+  const [graph, setGraph] = useState<RelationshipGraphResponse | null>(null);
+  const [isLoadingGraph, setIsLoadingGraph] = useState(false);
+  const [selectedNodeTypes, setSelectedNodeTypes] = useState<GraphNodeType[]>([]);
+  const [classificationFilter, setClassificationFilter] = useState<string>("all");
+  const [minWeight, setMinWeight] = useState<number>(1);
+  const [graphSearch, setGraphSearch] = useState<string>("");
+
+  // Guidance (FR-9)
+  const [guidance, setGuidance] =
+    useState<InvestigationGuidanceResponse | null>(null);
+
+  // Grounded Chat & Local Model (FR-7, FR-11, FR-15)
+  const [modelStatus, setModelStatus] =
+    useState<LocalModelStatusResponse | null>(null);
+  const [chatHistory, setChatHistory] = useState<
+    CaseConversationMessageItem[]
+  >([]);
+  const [latestChatReply, setLatestChatReply] =
+    useState<InvestigationChatResponse | null>(null);
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatLang, setChatLang] = useState<"auto" | "en" | "ta" | "mixed">(
+    "auto",
+  );
+  const [requireLlm, setRequireLlm] = useState(false);
+  const [isSendingChat, setIsSendingChat] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  const loadCases = useCallback(async () => {
+    setIsLoadingCases(true);
+    try {
+      const res = await fetchCases(token, { page: 1, pageSize: 50 });
+      setCases(res.items);
+      if (res.items.length > 0) {
+        const hasInitial =
+          initialCaseId && res.items.some((c) => c.id === initialCaseId);
+        setSelectedCaseId((prev) => {
+          if (hasInitial && initialCaseId) return initialCaseId;
+          if (prev && res.items.some((c) => c.id === prev)) return prev;
+          const withFolder = res.items.find((c) => c.evidence_folder_path);
+          return (withFolder ?? res.items[0]).id;
+        });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load cases.");
+    } finally {
+      setIsLoadingCases(false);
+    }
+  }, [initialCaseId, token]);
+
+  const loadCaseIntelligence = useCallback(
+    async (cid: string) => {
+      if (!cid) return;
+      setIsLoadingData(true);
+      setError(null);
+      try {
+        const [ovRes, guideRes, msRes, memRes] = await Promise.all([
+          fetchIntelligenceOverviewApi(token, cid, {
+            startHour,
+            endHour,
+            windowMinutes,
+          }),
+          fetchInvestigationGuidanceApi(token, cid),
+          fetchLocalModelStatusApi(token, cid),
+          fetchCaseMemory(token, cid),
+        ]);
+        setOverview(ovRes);
+        setGuidance(guideRes);
+        setModelStatus(msRes);
+        setChatHistory(memRes.messages);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load case intelligence.",
+        );
+      } finally {
+        setIsLoadingData(false);
+      }
+    },
+    [endHour, startHour, token, windowMinutes],
+  );
+
+  const loadGraph = useCallback(
+    async (cid: string) => {
+      if (!cid) return;
+      setIsLoadingGraph(true);
+      try {
+        const gRes = await fetchRelationshipGraphApi(token, cid, {
+          nodeTypes: selectedNodeTypes.length > 0 ? selectedNodeTypes : undefined,
+          classification: classificationFilter,
+          minWeight,
+          q: graphSearch.trim() || undefined,
+        });
+        setGraph(gRes);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load relationship graph.",
+        );
+      } finally {
+        setIsLoadingGraph(false);
+      }
+    },
+    [classificationFilter, graphSearch, minWeight, selectedNodeTypes, token],
+  );
+
+  useEffect(() => {
+    void loadCases();
+  }, [loadCases]);
+
+  useEffect(() => {
+    if (!selectedCaseId) return;
+    setLatestChatReply(null);
+    setChatError(null);
+    void loadCaseIntelligence(selectedCaseId);
+    void loadGraph(selectedCaseId);
+  }, [loadCaseIntelligence, loadGraph, selectedCaseId]);
+
+  const handleToggleNodeType = (t: GraphNodeType) => {
+    setSelectedNodeTypes((prev) =>
+      prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t],
+    );
+  };
+
+  const handleSendChat = async (event?: React.FormEvent, overrideQ?: string) => {
+    event?.preventDefault();
+    const qText = (overrideQ ?? chatQuestion).trim();
+    if (!qText || !selectedCaseId) return;
+    setIsSendingChat(true);
+    setChatError(null);
+    try {
+      const reply = await sendInvestigationChatApi(token, selectedCaseId, {
+        question: qText,
+        language: chatLang,
+        require_llm_narrative: requireLlm,
+      });
+      setLatestChatReply(reply);
+      setChatQuestion("");
+      const updatedMem = await fetchCaseMemory(token, selectedCaseId);
+      setChatHistory(updatedMem.messages);
+    } catch (err) {
+      setChatError(
+        err instanceof Error
+          ? err.message
+          : "Failed to query investigation assistant.",
+      );
+    } finally {
+      setIsSendingChat(false);
+    }
+  };
+
+  const activeCase = cases.find((c) => c.id === selectedCaseId) ?? null;
+  const maxHourCalls = Math.max(
+    1,
+    ...(overview?.hourly_activity.map((h) => h.call_count) ?? [1]),
+  );
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Case Switcher */}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-obsidian">
+            Investigation Intelligence &amp; AI Assistant
+          </h1>
+          <p className="text-xs text-obsidian/70 mt-1">
+            Case-isolated evidence correlations, NetworkX entity graphs, and Tamil/English grounded Q&amp;A. Indicators are investigative leads, never proof of guilt.
+          </p>
+        </div>
+
+        {cases.length > 0 && (
+          <div className="flex items-center gap-2 bg-white border border-stone/45 rounded-md px-3 py-1.5">
+            <Briefcase className="h-4 w-4 text-obsidian/60" aria-hidden="true" />
+            <label
+              htmlFor="intel-case-select"
+              className="text-xs font-medium text-obsidian/70"
+            >
+              Case:
+            </label>
+            <select
+              id="intel-case-select"
+              value={selectedCaseId}
+              onChange={(e) => setSelectedCaseId(e.target.value)}
+              className="text-xs font-mono font-semibold text-obsidian bg-transparent focus:outline-none"
+            >
+              {cases.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.crime_number} — {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </header>
+
+      {modelStatus && (
+        <div className="px-4 py-2.5 rounded-md bg-obsidian text-ivory border border-stone/25 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <Cpu className="h-4 w-4 text-champagne shrink-0" aria-hidden="true" />
+            <span>{modelStatus.status_message}</span>
+          </div>
+          <Badge tone={modelStatus.llm_available ? "accent" : "warning"} mono>
+            {modelStatus.llm_available
+              ? "LOCAL GGUF READY"
+              : "DETERMINISTIC RETRIEVAL ONLY"}
+          </Badge>
+        </div>
+      )}
+
+      {error && <AlertBanner tone="critical" title="Intelligence Error" message={error} />}
+
+      {isLoadingCases ? (
+        <div className="bg-white/90 rounded-lg border border-stone/40 p-10 text-center text-xs text-obsidian/70">
+          Loading authorized cases...
+        </div>
+      ) : !activeCase ? (
+        <EmptyState
+          surface="ivory"
+          title="No Investigation Cases Found"
+          description="Create a case and process evidence files before accessing case-scoped intelligence analysis."
+          icon={<Bot className="h-6 w-6" />}
+          action={
+            <Button variant="danger" size="sm" onClick={onOpenCases}>
+              Open Case Management
+            </Button>
+          }
+        />
+      ) : (
+        <section className="bg-white/90 rounded-lg border border-stone/40 shadow-panel p-5 space-y-5">
+          {/* Sub-navigation Tabs */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone/35 pb-3">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["analysis", "Intelligence Analysis", TrendingUp],
+                  ["graph", "Relationship Graph", GitFork],
+                  ["chat", "Investigation Chat (TA / EN)", MessageSquare],
+                  ["guidance", "Summary & Guidance", Compass],
+                ] as Array<[IntelligenceTab, string, React.FC<{ className?: string }>]>
+              ).map(([tabKey, label, IconComp]) => (
+                <button
+                  key={tabKey}
+                  type="button"
+                  onClick={() => setActiveTab(tabKey)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-xs font-medium transition-colors ${
+                    activeTab === tabKey
+                      ? "bg-[#672323] text-ivory"
+                      : "bg-ivory/80 text-obsidian border border-stone/35 hover:bg-ivory"
+                  }`}
+                >
+                  <IconComp className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+
+            <Button
+              variant="ivory"
+              size="sm"
+              isLoading={isLoadingData}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => {
+                void loadCaseIntelligence(activeCase.id);
+                void loadGraph(activeCase.id);
+              }}
+            >
+              Refresh Analysis
+            </Button>
+          </div>
+
+          {/* TAB 1: STRUCTURED INTELLIGENCE ANALYSIS (FR-8) */}
+          {activeTab === "analysis" && overview && (
+            <div className="space-y-5">
+              {/* Evidence Completeness Summary */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                {[
+                  ["CDR Records", overview.completeness.cdr_count],
+                  ["IPDR Sessions", overview.completeness.ipdr_count],
+                  ["CAF Records", overview.completeness.caf_count],
+                  ["Bank Txns", overview.completeness.bank_count],
+                  ["Doc Extracts", overview.completeness.document_extract_count],
+                ].map(([label, count]) => (
+                  <div
+                    key={String(label)}
+                    className="p-3 rounded-sm bg-ivory/75 border border-stone/35"
+                  >
+                    <span className="text-[11px] text-obsidian/65 block">
+                      {label}
+                    </span>
+                    <strong className="text-lg font-mono text-obsidian">
+                      {count}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+
+              {overview.completeness.missing_sources.length > 0 && (
+                <AlertBanner
+                  tone="warning"
+                  title="Incomplete Evidence Disclosure"
+                  message={`Missing parsed sources in ${overview.crime_number}: ${overview.completeness.missing_sources.join(", ")}.`}
+                />
+              )}
+
+              {/* Time-Window Filter & Hourly Activity */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-5 p-4 rounded-md bg-ivory/70 border border-stone/35 space-y-3">
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Configurable Window &amp; Night Activity
+                  </h3>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <label className="block text-[10px] uppercase text-obsidian/65 mb-1">
+                        Start Hr
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        value={startHour}
+                        onChange={(e) => setStartHour(Number(e.target.value))}
+                        className="w-full h-8 px-2 bg-white border border-stone/45 rounded-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase text-obsidian/65 mb-1">
+                        End Hr
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        value={endHour}
+                        onChange={(e) => setEndHour(Number(e.target.value))}
+                        className="w-full h-8 px-2 bg-white border border-stone/45 rounded-sm font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] uppercase text-obsidian/65 mb-1">
+                        Corr Win (m)
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={240}
+                        value={windowMinutes}
+                        onChange={(e) => setWindowMinutes(Number(e.target.value))}
+                        className="w-full h-8 px-2 bg-white border border-stone/45 rounded-sm font-mono"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs font-mono text-obsidian">
+                      Window Calls ({startHour}:00–{endHour}:59):{" "}
+                      <strong>{overview.night_window_calls_count}</strong>
+                    </span>
+                    <Button
+                      variant="ivory"
+                      size="sm"
+                      onClick={() => void loadCaseIntelligence(activeCase.id)}
+                    >
+                      Recalculate
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 p-4 rounded-md bg-ivory/70 border border-stone/35 space-y-2">
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    24-Hour Call Distribution (UTC)
+                  </h3>
+                  <div className="flex items-end gap-1 h-24 pt-2">
+                    {overview.hourly_activity.map((b) => {
+                      const pct = Math.round((b.call_count / maxHourCalls) * 100);
+                      return (
+                        <div
+                          key={b.hour}
+                          className="flex-1 flex flex-col items-center gap-1"
+                          title={`Hour ${b.hour}:00 — ${b.call_count} call(s)`}
+                        >
+                          <div className="w-full bg-white border border-stone/25 h-16 flex items-end">
+                            <div
+                              className="w-full bg-[#672323]"
+                              style={{ height: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="text-[9px] font-mono text-obsidian/70">
+                            {b.hour}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Top Contacts & Identities */}
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-obsidian">
+                  Top Contacts &amp; Communication Frequency
+                </h3>
+                {overview.top_contacts.length === 0 ? (
+                  <p className="text-xs text-obsidian/65 italic">
+                    No CDR records parsed yet to rank communication frequency.
+                  </p>
+                ) : (
+                  <div className="overflow-x-auto border border-stone/35 rounded-sm bg-white">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-stone/30 bg-ivory/50 text-[11px] font-mono text-obsidian/75">
+                          <th className="py-2 px-3">Number</th>
+                          <th className="py-2 px-3">Identity Status</th>
+                          <th className="py-2 px-3">Total (In/Out)</th>
+                          <th className="py-2 px-3">Duration (s)</th>
+                          <th className="py-2 px-3">Night Calls</th>
+                          <th className="py-2 px-3">Source Citation</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone/20">
+                        {overview.top_contacts.map((c) => (
+                          <tr key={c.phone_number}>
+                            <td className="py-2 px-3 font-mono font-semibold text-obsidian">
+                              {c.phone_number}
+                            </td>
+                            <td className="py-2 px-3">
+                              {c.identity_status === "caf_linked" ? (
+                                <Badge tone="accent">
+                                  CAF: {c.subscriber_name ?? "Linked"}
+                                </Badge>
+                              ) : (
+                                <Badge tone="neutral">UNVERIFIED</Badge>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 font-mono">
+                              {c.total_calls} ({c.incoming_calls} in / {c.outgoing_calls} out)
+                            </td>
+                            <td className="py-2 px-3 font-mono">{c.total_duration_seconds}s</td>
+                            <td className="py-2 px-3 font-mono">{c.night_calls_count}</td>
+                            <td className="py-2 px-3 font-mono text-[11px] text-crimson">
+                              {c.sample_citations[0]?.raw_reference ?? "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Correlations & Repeated Identifiers */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="p-4 rounded-md bg-ivory/70 border border-stone/35 space-y-2.5">
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Cross-Record Correlations ({overview.correlations.length})
+                  </h3>
+                  {overview.correlations.length === 0 ? (
+                    <p className="text-xs text-obsidian/65 italic">
+                      No cross-record timing or financial correlations detected in current evidence.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {overview.correlations.map((corr, i) => (
+                        <div
+                          key={i}
+                          className="p-3 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-obsidian">{corr.title}</span>
+                            <Badge tone="ivory" mono>
+                              {corr.classification.toUpperCase()}
+                            </Badge>
+                          </div>
+                          <p className="text-obsidian/80">{corr.description}</p>
+                          <p className="text-[11px] text-obsidian/65 italic">{corr.confidence_note}</p>
+                          <p className="text-[11px] font-mono text-crimson">
+                            Sources: {corr.citations.map((ct) => ct.raw_reference).join(" ↔ ")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-4 rounded-md bg-ivory/70 border border-stone/35 space-y-2.5">
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Repeated Numbers, Devices, IPs &amp; Accounts
+                  </h3>
+                  {overview.repeated_identifiers.length === 0 ? (
+                    <p className="text-xs text-obsidian/65 italic">
+                      No repeated identifiers flagged yet.
+                    </p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {overview.repeated_identifiers.map((idItem, i) => (
+                        <div
+                          key={i}
+                          className="p-3 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                        >
+                          <div className="flex items-center justify-between font-mono">
+                            <span className="font-semibold text-obsidian">
+                              [{idItem.identifier_type.toUpperCase()}] {idItem.value}
+                            </span>
+                            <Badge tone="ivory" mono>
+                              {idItem.occurrence_count}x
+                            </Badge>
+                          </div>
+                          {idItem.ambiguity_warning && (
+                            <p className="text-[11px] text-crimson flex items-start gap-1">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                              <span>{idItem.ambiguity_warning}</span>
+                            </p>
+                          )}
+                          <p className="text-[11px] font-mono text-obsidian/70">
+                            Ref: {idItem.sample_citations.map((s) => s.raw_reference).join(", ")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: RELATIONSHIP GRAPH */}
+          {activeTab === "graph" && (
+            <RelationshipGraphPanel
+              graph={graph}
+              isLoading={isLoadingGraph}
+              selectedNodeTypes={selectedNodeTypes}
+              classificationFilter={classificationFilter}
+              minWeight={minWeight}
+              searchQuery={graphSearch}
+              onToggleNodeType={handleToggleNodeType}
+              onChangeClassification={setClassificationFilter}
+              onChangeMinWeight={setMinWeight}
+              onChangeSearch={setGraphSearch}
+              onApplyFilters={() => void loadGraph(activeCase.id)}
+            />
+          )}
+
+          {/* TAB 3: GROUNDED INVESTIGATION CHAT (FR-7) */}
+          {activeTab === "chat" && (
+            <div className="space-y-4">
+              {chatError && (
+                <AlertBanner tone="critical" title="Investigation Chat Error" message={chatError} />
+              )}
+
+              {/* Quick Bilingual Prompts */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-mono text-obsidian/65">
+                  Sample Queries:
+                </span>
+                {[
+                  "Show calls made between 10 PM and 5 AM.",
+                  "இந்த வழக்கில் அதிகமாக call செய்த நம்பர்கள் யாவை?",
+                  "Find transactions occurring shortly after calls.",
+                  "இந்த case-ல் என்ன information missing ஆக உள்ளது?",
+                ].map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => void handleSendChat(undefined, q)}
+                    className="px-2.5 py-1 rounded-sm bg-ivory border border-stone/40 text-[11px] text-obsidian hover:border-obsidian"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+
+              {/* Conversation History */}
+              <div className="border border-stone/40 rounded-md bg-ivory/60 p-4 max-h-96 overflow-y-auto space-y-3">
+                {chatHistory.length === 0 ? (
+                  <p className="text-xs text-obsidian/65 italic text-center py-6">
+                    No messages yet in {activeCase.crime_number}. Ask a question in Tamil, English, or mixed Tamil-English grounded in this case's evidence.
+                  </p>
+                ) : (
+                  chatHistory.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`p-3 rounded-md border text-xs space-y-1.5 ${
+                        msg.role === "user"
+                          ? "bg-obsidian text-ivory border-obsidian ml-8"
+                          : "bg-white text-obsidian border-stone/40 mr-8"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono opacity-75">
+                        <span>
+                          {msg.role.toUpperCase()} • {msg.language.toUpperCase()}
+                        </span>
+                        <span>{new Date(msg.created_at).toLocaleString()}</span>
+                      </div>
+                      <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                        {msg.content}
+                      </pre>
+                      {msg.source_refs_json && msg.source_refs_json.length > 0 && (
+                        <div className="pt-1.5 border-t border-stone/25 flex flex-wrap gap-1.5">
+                          {msg.source_refs_json.slice(0, 6).map((ref, idx) => (
+                            <Badge key={idx} tone="ivory" mono>
+                              {String(ref.raw_reference ?? "source")}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {latestChatReply?.prompt_injection_blocked && (
+                <div className="p-3 rounded-sm bg-[#2A1515]/10 border border-crimson text-xs text-crimson flex items-center gap-2">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
+                  <span>
+                    Adversarial instruction text inside input/evidence was neutralized cleanly without altering system behavior or SQL execution.
+                  </span>
+                </div>
+              )}
+
+              <form onSubmit={(e) => void handleSendChat(e)} className="space-y-2.5">
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    aria-label="Chat language"
+                    value={chatLang}
+                    onChange={(e) =>
+                      setChatLang(e.target.value as "auto" | "en" | "ta" | "mixed")
+                    }
+                    className="h-10 px-3 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  >
+                    <option value="auto">Auto (TA / EN / Mixed)</option>
+                    <option value="en">English</option>
+                    <option value="ta">Tamil (தமிழ்)</option>
+                    <option value="mixed">Tamil-English</option>
+                  </select>
+                  <input
+                    type="text"
+                    aria-label="Ask investigation question"
+                    placeholder="Ask in Tamil, English, or Tamil-English about this case's evidence..."
+                    value={chatQuestion}
+                    onChange={(e) => setChatQuestion(e.target.value)}
+                    className="flex-1 min-w-[260px] h-10 px-3 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  />
+                  <Button
+                    type="submit"
+                    variant="danger"
+                    size="md"
+                    isLoading={isSendingChat}
+                    leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                    className="bg-[#672323] hover:bg-[#531B1B]"
+                  >
+                    Ask Assistant
+                  </Button>
+                </div>
+
+                <label className="inline-flex items-center gap-2 text-[11px] text-obsidian/75">
+                  <input
+                    type="checkbox"
+                    checked={requireLlm}
+                    onChange={(e) => setRequireLlm(e.target.checked)}
+                  />
+                  <span>
+                    Require local GGUF LLM narrative synthesis (fails with explicit diagnostic if model weights/runtime are not installed)
+                  </span>
+                </label>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 4: INVESTIGATION GUIDANCE & SUMMARY (FR-9) */}
+          {activeTab === "guidance" && guidance && (
+            <div className="space-y-4">
+              <AlertBanner
+                tone="info"
+                title="Investigation Support Disclaimer"
+                message={guidance.disclaimer}
+              />
+
+              <div className="p-4 rounded-md bg-ivory/80 border border-stone/40 space-y-1.5">
+                <h3 className="text-sm font-semibold text-obsidian">
+                  Evidence-Backed Executive Summary
+                </h3>
+                <p className="text-xs text-obsidian/85 leading-relaxed">
+                  {guidance.executive_summary}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Key Findings &amp; Supporting Sources
+                  </h3>
+                  {guidance.key_findings.map((f, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-obsidian">{f.title}</span>
+                        <Badge
+                          tone={
+                            f.category === "direct_evidence"
+                              ? "accent"
+                              : f.category === "data_gap"
+                              ? "critical"
+                              : "ivory"
+                          }
+                          mono
+                        >
+                          {f.category.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <p className="text-obsidian/80">{f.detail}</p>
+                      {f.citations.length > 0 && (
+                        <p className="text-[11px] font-mono text-crimson">
+                          Sources: {f.citations.map((c) => c.raw_reference).join(", ")}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-4">
+                  <div className="p-4 rounded-md bg-ivory/75 border border-stone/35 space-y-2">
+                    <h3 className="text-sm font-semibold text-obsidian">
+                      Recommended Investigative Next Steps
+                    </h3>
+                    <ul className="list-disc pl-5 text-xs text-obsidian/85 space-y-1.5">
+                      {guidance.next_steps.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-4 rounded-md bg-ivory/75 border border-stone/35 space-y-2">
+                    <h3 className="text-sm font-semibold text-obsidian">
+                      Suggested Follow-Up Questions
+                    </h3>
+                    <div className="space-y-1.5">
+                      {guidance.suggested_questions.map((sq, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab("chat");
+                            void handleSendChat(undefined, sq.question);
+                          }}
+                          className="w-full text-left p-2.5 rounded-sm bg-white border border-stone/35 hover:border-obsidian text-xs flex items-center justify-between gap-2"
+                        >
+                          <span>{sq.question}</span>
+                          <Badge tone="ivory" mono>
+                            {sq.language.toUpperCase()}
+                          </Badge>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+};

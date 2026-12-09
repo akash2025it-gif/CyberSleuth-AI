@@ -28,6 +28,13 @@ import type {
   ParsedRecordsPageResponse,
   ProcessingJobResponse,
 } from "../types/evidence";
+import type {
+  IntelligenceOverviewResponse,
+  InvestigationChatResponse,
+  InvestigationGuidanceResponse,
+  LocalModelStatusResponse,
+  RelationshipGraphResponse,
+} from "../types/intelligence";
 import type { SystemHealth } from "../types/system";
 
 const API_BASE_URL =
@@ -539,6 +546,108 @@ export function triggerOptionalOcrApi(
 ): Promise<OcrResultResponse> {
   return requestJson<OcrResultResponse>(
     `/api/v1/cases/${caseId}/evidence/ocr`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+// Milestone 5 — Intelligence Analysis, Relationship Graph, Guidance & Grounded Chat
+
+export function fetchIntelligenceOverviewApi(
+  token: string,
+  caseId: string,
+  params?: {
+    startHour?: number;
+    endHour?: number;
+    windowMinutes?: number;
+    startDate?: string;
+    endDate?: string;
+  },
+): Promise<IntelligenceOverviewResponse> {
+  const qs = new URLSearchParams();
+  if (params?.startHour !== undefined) qs.set("start_hour", String(params.startHour));
+  if (params?.endHour !== undefined) qs.set("end_hour", String(params.endHour));
+  if (params?.windowMinutes !== undefined)
+    qs.set("window_minutes", String(params.windowMinutes));
+  if (params?.startDate) qs.set("start_date", params.startDate);
+  if (params?.endDate) qs.set("end_date", params.endDate);
+  const query = qs.toString();
+  return requestJson<IntelligenceOverviewResponse>(
+    `/api/v1/cases/${caseId}/intelligence/overview${query ? `?${query}` : ""}`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function fetchRelationshipGraphApi(
+  token: string,
+  caseId: string,
+  params?: {
+    nodeTypes?: string[];
+    classification?: string;
+    minWeight?: number;
+    q?: string;
+  },
+): Promise<RelationshipGraphResponse> {
+  const qs = new URLSearchParams();
+  if (params?.nodeTypes && params.nodeTypes.length > 0) {
+    qs.set("node_types", params.nodeTypes.join(","));
+  }
+  if (params?.classification) qs.set("classification", params.classification);
+  if (params?.minWeight) qs.set("min_weight", String(params.minWeight));
+  if (params?.q) qs.set("q", params.q);
+  const query = qs.toString();
+  return requestJson<RelationshipGraphResponse>(
+    `/api/v1/cases/${caseId}/intelligence/graph${query ? `?${query}` : ""}`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function fetchInvestigationGuidanceApi(
+  token: string,
+  caseId: string,
+): Promise<InvestigationGuidanceResponse> {
+  return requestJson<InvestigationGuidanceResponse>(
+    `/api/v1/cases/${caseId}/intelligence/guidance`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function fetchLocalModelStatusApi(
+  token: string,
+  caseId: string,
+): Promise<LocalModelStatusResponse> {
+  return requestJson<LocalModelStatusResponse>(
+    `/api/v1/cases/${caseId}/intelligence/model-status`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function sendInvestigationChatApi(
+  token: string,
+  caseId: string,
+  payload: {
+    question: string;
+    language?: "auto" | "en" | "ta" | "mixed";
+    require_llm_narrative?: boolean;
+  },
+): Promise<InvestigationChatResponse> {
+  return requestJson<InvestigationChatResponse>(
+    `/api/v1/cases/${caseId}/intelligence/chat`,
     {
       method: "POST",
       token,

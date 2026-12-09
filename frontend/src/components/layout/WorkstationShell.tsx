@@ -62,7 +62,6 @@ const IO_NAV_ITEMS: NavItem[] = [
     key: "io-ai-assistant",
     label: "Intelligence",
     icon: <Bot className="h-4 w-4" aria-hidden="true" />,
-    badge: "M5–6",
   },
   {
     key: "io-reports",

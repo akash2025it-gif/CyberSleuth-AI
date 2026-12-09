@@ -1,0 +1,135 @@
+"""Investigating Officer Intelligence, Graph, Guidance, and Grounded Chat endpoints."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.ai.chat_service import ask_investigation_chat
+from app.ai.local_llm import inspect_local_model_status
+from app.api.deps import require_permission
+from app.core.config import Settings, get_settings
+from app.core.rbac import Permission
+from app.db.session import get_db
+from app.intelligence.analysis_service import compute_case_intelligence_overview
+from app.intelligence.graph_service import build_case_relationship_graph
+from app.intelligence.guidance_service import generate_investigation_guidance
+from app.models.user import User, UserSession
+from app.schemas.intelligence import (
+    IntelligenceOverviewResponse,
+    InvestigationChatRequest,
+    InvestigationChatResponse,
+    InvestigationGuidanceResponse,
+    LocalModelStatusResponse,
+    RelationshipGraphResponse,
+)
+
+router = APIRouter(prefix="/cases/{case_id}/intelligence", tags=["intelligence"])
+
+
+@router.get("/overview", response_model=IntelligenceOverviewResponse)
+def get_intelligence_overview(
+    case_id: uuid.UUID,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    start_hour: int = Query(default=22, ge=0, le=23),
+    end_hour: int = Query(default=5, ge=0, le=23),
+    window_minutes: int = Query(default=30, ge=1, le=240),
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> IntelligenceOverviewResponse:
+    officer, _ = auth_ctx
+    return compute_case_intelligence_overview(
+        db,
+        case_id=case_id,
+        officer=officer,
+        start_date=start_date,
+        end_date=end_date,
+        start_hour=start_hour,
+        end_hour=end_hour,
+        correlation_window_minutes=window_minutes,
+    )
+
+
+@router.get("/graph", response_model=RelationshipGraphResponse)
+def get_relationship_graph(
+    case_id: uuid.UUID,
+    node_types: str | None = None,
+    classification: str = Query(default="all"),
+    min_weight: int = Query(default=1, ge=1, le=100),
+    q: str | None = None,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> RelationshipGraphResponse:
+    officer, _ = auth_ctx
+    parsed_types = (
+        {t.strip() for t in node_types.split(",") if t.strip()}
+        if node_types
+        else None
+    )
+    return build_case_relationship_graph(
+        db,
+        case_id=case_id,
+        officer=officer,
+        node_types=parsed_types,
+        classification_filter=classification,
+        min_weight=min_weight,
+        search_query=q,
+    )
+
+
+@router.get("/guidance", response_model=InvestigationGuidanceResponse)
+def get_investigation_guidance(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> InvestigationGuidanceResponse:
+    officer, _ = auth_ctx
+    return generate_investigation_guidance(db, case_id=case_id, officer=officer)
+
+
+@router.get("/model-status", response_model=LocalModelStatusResponse)
+def get_local_model_status(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INVESTIGATION_CHAT)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> LocalModelStatusResponse:
+    from app.services.case_service import _get_isolated_case
+
+    officer, _ = auth_ctx
+    _get_isolated_case(db, case_id=case_id, officer=officer)
+    return inspect_local_model_status(settings)
+
+
+@router.post("/chat", response_model=InvestigationChatResponse)
+def post_investigation_chat(
+    case_id: uuid.UUID,
+    payload: InvestigationChatRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INVESTIGATION_CHAT)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> InvestigationChatResponse:
+    officer, _ = auth_ctx
+    return ask_investigation_chat(
+        db,
+        case_id=case_id,
+        officer=officer,
+        question=payload.question,
+        language=payload.language,
+        require_llm_narrative=payload.require_llm_narrative,
+        settings=settings,
+    )
