@@ -172,6 +172,67 @@ export interface FolderValidationResponse {
   reason: string | null;
 }
 
+export interface CaseConversationMessageItem {
+  id: string;
+  case_id: string;
+  user_id: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  language: string;
+  source_refs_json: Array<Record<string, unknown>> | null;
+  created_at: string;
+}
+
+export interface CaseMemoryContextResponse {
+  case_id: string;
+  crime_number: string;
+  evidence_folder_path: string | null;
+  isolated_scope_key: string;
+  activity_count: number;
+  message_count: number;
+  messages: CaseConversationMessageItem[];
+}
+
+export type IndicatorType =
+  | "phone"
+  | "imei"
+  | "bank_account"
+  | "name"
+  | "ip_address";
+
+export interface CaseIndicatorItem {
+  id: string;
+  case_id: string;
+  indicator_type: IndicatorType;
+  normalized_value: string;
+  raw_value: string;
+  source_type: string;
+  source_reference: string;
+  confidence_note: string | null;
+  created_at: string;
+}
+
+export interface CrossCaseMatchItem {
+  indicator_type: string;
+  normalized_value: string;
+  current_case_source_type: string;
+  current_case_source_reference: string;
+  matched_case_id: string;
+  matched_crime_number: string;
+  matched_case_title: string;
+  matched_source_type: string;
+  matched_source_reference: string;
+  ambiguity_warning: string | null;
+}
+
+export interface CrossCaseMatchesResponse {
+  case_id: string;
+  crime_number: string;
+  parsed_evidence_available: boolean;
+  coverage_note: string;
+  matches: CrossCaseMatchItem[];
+}
+
 export interface AdminDashboardData {
   total_users_count: number;
   active_officers_count: number;

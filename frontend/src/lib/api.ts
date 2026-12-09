@@ -3,9 +3,14 @@ import type {
   AdminUserRow,
   AuditLogEntryRow,
   AuthResponse,
+  CaseConversationMessageItem,
   CaseDetailResponse,
+  CaseIndicatorItem,
   CaseListResponse,
+  CaseMemoryContextResponse,
+  CrossCaseMatchesResponse,
   FolderValidationResponse,
+  IndicatorType,
   IOCommandCentreData,
   SessionStateResponse,
   SetupStatus,
@@ -305,6 +310,80 @@ export function assignEvidenceFolderApi(
         folder_path: folderPath,
         confirm_reassign: confirmReassign,
       }),
+    },
+  );
+}
+
+export function fetchCaseMemory(
+  token: string,
+  caseId: string,
+): Promise<CaseMemoryContextResponse> {
+  return requestJson<CaseMemoryContextResponse>(
+    `/api/v1/cases/${caseId}/memory`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function postCaseMemoryMessage(
+  token: string,
+  caseId: string,
+  payload: { role?: "user" | "assistant" | "system"; content: string; language?: string },
+): Promise<CaseConversationMessageItem> {
+  return requestJson<CaseConversationMessageItem>(
+    `/api/v1/cases/${caseId}/memory/messages`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchCaseIndicators(
+  token: string,
+  caseId: string,
+): Promise<CaseIndicatorItem[]> {
+  return requestJson<CaseIndicatorItem[]>(
+    `/api/v1/cases/${caseId}/indicators`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function createCaseIndicator(
+  token: string,
+  caseId: string,
+  payload: {
+    indicator_type: IndicatorType;
+    raw_value: string;
+    source_type?: string;
+    source_reference: string;
+  },
+): Promise<CaseIndicatorItem> {
+  return requestJson<CaseIndicatorItem>(
+    `/api/v1/cases/${caseId}/indicators`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchCrossCaseMatches(
+  token: string,
+  caseId: string,
+): Promise<CrossCaseMatchesResponse> {
+  return requestJson<CrossCaseMatchesResponse>(
+    `/api/v1/cases/${caseId}/cross-case-matches`,
+    {
+      method: "GET",
+      token,
     },
   );
 }

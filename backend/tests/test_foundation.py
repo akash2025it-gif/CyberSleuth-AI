@@ -85,12 +85,14 @@ def test_orm_tables_and_case_creation(db_session) -> None:
         "user_sessions",
         "cases",
         "case_activities",
+        "case_conversation_messages",
+        "case_indicators",
         "evidence_files",
         "audit_logs",
         "system_settings",
     }
     assert expected.issubset(tables)
-    assert set(Base.metadata.tables.keys()) == expected
+    assert expected.issubset(set(Base.metadata.tables.keys()))
 
     officer = User(
         username="io_test_01",

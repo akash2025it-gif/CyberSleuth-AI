@@ -1,8 +1,9 @@
-"""Case management service enforcing case isolation, activity history, and manual folder validation."""
+"""Case management service enforcing case isolation, activity history, and manual folder security."""
 
 from __future__ import annotations
 
 import math
+import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -11,7 +12,9 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.models.case import Case, CaseActivity, CaseStatus
+from app.models.evidence import EvidenceFile
 from app.models.user import User
 from app.schemas.case import (
     CaseCreateRequest,
@@ -31,6 +34,26 @@ BLOCKED_FOLDER_PREFIXES = (
     "/bin",
     "/sbin",
 )
+
+
+def _paths_overlap(path_a: Path, path_b: Path) -> bool:
+    """Return True if two resolved paths are identical or one is nested inside the other."""
+    try:
+        a = path_a.resolve()
+        b = path_b.resolve()
+    except OSError:
+        return False
+    return a == b or a in b.parents or b in a.parents
+
+
+def _contains_symlink(candidate: Path) -> bool:
+    """Return True if the candidate folder or any of its parent segments is a symlink."""
+    try:
+        if candidate.is_symlink():
+            return True
+        return any(parent.is_symlink() for parent in candidate.parents)
+    except OSError:
+        return True
 
 
 def _get_isolated_case(db: Session, *, case_id: uuid.UUID, officer: User) -> Case:
@@ -324,8 +347,14 @@ def change_case_status(
     return case
 
 
-def validate_evidence_folder_path(raw_path: str) -> FolderValidationResponse:
-    """Safely validate a manually selected evidence folder without modifying files."""
+def validate_evidence_folder_path(
+    raw_path: str,
+    *,
+    settings: Settings | None = None,
+    db: Session | None = None,
+    current_case_id: uuid.UUID | None = None,
+) -> FolderValidationResponse:
+    """Validate a manually selected evidence folder without modifying any files."""
     cleaned = raw_path.strip().strip('"')
     if not cleaned:
         return FolderValidationResponse(
@@ -336,18 +365,37 @@ def validate_evidence_folder_path(raw_path: str) -> FolderValidationResponse:
         )
 
     candidate = Path(cleaned)
+    if _contains_symlink(candidate):
+        return FolderValidationResponse(
+            is_valid=False,
+            normalized_path=cleaned,
+            file_count=0,
+            reason="Symbolic links are not permitted as evidence folder paths.",
+        )
+
     try:
-        resolved = candidate.resolve()
+        resolved = candidate.resolve(strict=True)
     except OSError:
         return FolderValidationResponse(
             is_valid=False,
             normalized_path=cleaned,
             file_count=0,
-            reason="Invalid filesystem path.",
+            reason="Selected folder does not exist or cannot be resolved.",
+        )
+
+    if not resolved.is_dir():
+        return FolderValidationResponse(
+            is_valid=False,
+            normalized_path=str(resolved),
+            file_count=0,
+            reason="Selected path is not a directory.",
         )
 
     lowered = str(resolved).lower()
-    if any(lowered == p or lowered.startswith(p + "\\") or lowered.startswith(p + "/") for p in BLOCKED_FOLDER_PREFIXES):
+    if any(
+        lowered == p or lowered.startswith(p + "\\") or lowered.startswith(p + "/")
+        for p in BLOCKED_FOLDER_PREFIXES
+    ):
         return FolderValidationResponse(
             is_valid=False,
             normalized_path=str(resolved),
@@ -363,16 +411,44 @@ def validate_evidence_folder_path(raw_path: str) -> FolderValidationResponse:
             reason="Drive root cannot be assigned directly; select a dedicated case evidence folder.",
         )
 
-    if not resolved.exists() or not resolved.is_dir():
-        return FolderValidationResponse(
-            is_valid=False,
-            normalized_path=str(resolved),
-            file_count=0,
-            reason="Selected folder does not exist or is not a directory.",
-        )
+    # Protect system-managed output, workspace, audit, and model directories.
+    active_settings = settings or get_settings()
+    protected_dirs = [
+        active_settings.reports_output_root,
+        active_settings.case_workspaces_root,
+        active_settings.audit_export_root,
+        active_settings.local_models_dir,
+    ]
+    for protected in protected_dirs:
+        if _paths_overlap(resolved, protected):
+            return FolderValidationResponse(
+                is_valid=False,
+                normalized_path=str(resolved),
+                file_count=0,
+                reason="System-managed output, workspace, audit, or model directories cannot be assigned as case evidence folders.",
+            )
 
+    # Enforce cross-case folder uniqueness and prevent nested-folder conflicts.
+    if db is not None:
+        other_cases_stmt = select(Case.id, Case.crime_number, Case.evidence_folder_path).where(
+            Case.evidence_folder_path.is_not(None)
+        )
+        if current_case_id is not None:
+            other_cases_stmt = other_cases_stmt.where(Case.id != current_case_id)
+        for _other_id, other_crime_no, other_folder in db.execute(other_cases_stmt).all():
+            if other_folder and _paths_overlap(resolved, Path(other_folder)):
+                return FolderValidationResponse(
+                    is_valid=False,
+                    normalized_path=str(resolved),
+                    file_count=0,
+                    reason=f"Folder conflicts with existing case '{other_crime_no}' (duplicate or nested folder paths are prohibited).",
+                )
+
+    # Read-only recursive file count without following symlinks or touching file bytes.
+    file_count = 0
     try:
-        file_count = sum(1 for item in resolved.iterdir() if item.is_file())
+        for _root, _dirs, files in os.walk(resolved, followlinks=False):
+            file_count += len(files)
     except PermissionError:
         return FolderValidationResponse(
             is_valid=False,
@@ -396,17 +472,47 @@ def assign_evidence_folder(
     officer: User,
     folder_path: str,
     confirm_reassign: bool = False,
+    settings: Settings | None = None,
 ) -> Case:
     """Assign exactly one manually selected local evidence folder to the case."""
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
-    validation = validate_evidence_folder_path(folder_path)
+    validation = validate_evidence_folder_path(
+        folder_path,
+        settings=settings,
+        db=db,
+        current_case_id=case_id,
+    )
     if not validation.is_valid:
+        append_audit_log(
+            db,
+            actor_id=officer.id,
+            actor_username=officer.username,
+            actor_role=officer.role,
+            action="EVIDENCE_FOLDER_ASSIGNMENT_REJECTED",
+            resource_type="case",
+            resource_id=str(case.id),
+            case_id=case.id,
+            outcome="failure",
+            details={"reason": validation.reason, "requested_path": folder_path},
+        )
+        db.commit()
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=validation.reason or "Invalid evidence folder.",
         )
 
     if case.evidence_folder_path and case.evidence_folder_path != validation.normalized_path:
+        existing_evidence_count = int(
+            db.execute(
+                select(func.count(EvidenceFile.id)).where(EvidenceFile.case_id == case.id)
+            ).scalar_one()
+            or 0
+        )
+        if existing_evidence_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot reassign evidence folder after evidence files have been inventoried or verified for this case.",
+            )
         if not confirm_reassign:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -421,7 +527,7 @@ def assign_evidence_folder(
         case=case,
         actor=officer,
         action_type="EVIDENCE_FOLDER_ASSIGNED",
-        summary=f"Manual evidence folder assigned ({validation.file_count} top-level files detected).",
+        summary=f"Manual evidence folder assigned ({validation.file_count} files detected, read-only).",
         details={
             "folder_path": validation.normalized_path,
             "file_count": validation.file_count,

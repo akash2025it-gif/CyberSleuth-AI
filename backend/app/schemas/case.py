@@ -8,6 +8,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field
 
 from app.models.case import CaseStatus
+from app.models.case_memory import ConversationRole, IndicatorType
 
 
 class CaseCreateRequest(BaseModel):
@@ -113,11 +114,82 @@ class CaseListResponse(BaseModel):
     total_pages: int
 
 
+class CaseConversationMessageCreate(BaseModel):
+    """Persist a case-specific conversation message (FR-11.1, FR-11.2)."""
+
+    role: ConversationRole = ConversationRole.USER
+    content: str = Field(..., min_length=1, max_length=8000)
+    language: str = Field(default="en", max_length=16)
+
+
+class CaseConversationMessageItem(BaseModel):
+    """Persisted conversation message restored when opening/reopening a case."""
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    user_id: uuid.UUID
+    role: str
+    content: str
+    language: str
+    source_refs_json: list | None = None
+    created_at: datetime
+
+
 class CaseMemoryContextResponse(BaseModel):
-    """Case-isolated memory context boundary (populated in M4-M6)."""
+    """Case-isolated conversation memory context (FR-11.1–11.3)."""
 
     case_id: uuid.UUID
     crime_number: str
     evidence_folder_path: str | None
     isolated_scope_key: str
     activity_count: int
+    message_count: int
+    messages: list[CaseConversationMessageItem]
+
+
+class CaseIndicatorCreateRequest(BaseModel):
+    """Register a verifiable entity indicator for a specific case (FR-2.4)."""
+
+    indicator_type: IndicatorType
+    raw_value: str = Field(..., min_length=2, max_length=256)
+    source_type: str = Field(default="case_intake", min_length=2, max_length=48)
+    source_reference: str = Field(..., min_length=2, max_length=512)
+
+
+class CaseIndicatorItem(BaseModel):
+    """Stored indicator linked to a single case and verifiable source reference."""
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    indicator_type: str
+    normalized_value: str
+    raw_value: str
+    source_type: str
+    source_reference: str
+    confidence_note: str | None = None
+    created_at: datetime
+
+
+class CrossCaseMatchItem(BaseModel):
+    """Verifiable cross-case match across an officer's authorized cases."""
+
+    indicator_type: str
+    normalized_value: str
+    current_case_source_type: str
+    current_case_source_reference: str
+    matched_case_id: uuid.UUID
+    matched_crime_number: str
+    matched_case_title: str
+    matched_source_type: str
+    matched_source_reference: str
+    ambiguity_warning: str | None = None
+
+
+class CrossCaseMatchesResponse(BaseModel):
+    """Cross-case identification result with honest coverage note (never fabricated)."""
+
+    case_id: uuid.UUID
+    crime_number: str
+    parsed_evidence_available: bool
+    coverage_note: str
+    matches: list[CrossCaseMatchItem]

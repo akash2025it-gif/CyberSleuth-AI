@@ -16,10 +16,15 @@ test("Electron main process preserves strict security configuration", () => {
   assert.match(mainDist, /will-navigate/);
 });
 
-test("Electron binary and preload script are present", () => {
-  assert.equal(fs.existsSync(path.resolve("dist/preload.js")), true);
+test("Electron binary and preload script are present and expose typed bridge", () => {
+  const preloadPath = path.resolve("dist/preload.js");
+  assert.equal(fs.existsSync(preloadPath), true);
   assert.equal(
     fs.existsSync(path.resolve("node_modules/electron/dist/electron.exe")),
     true,
   );
+  const preloadDist = fs.readFileSync(preloadPath, "utf8");
+  assert.match(preloadDist, /exposeInMainWorld\(["']cybersleuth["']/);
+  assert.match(preloadDist, /cybersleuth:runtime-info/);
+  assert.match(preloadDist, /cybersleuth:select-evidence-folder/);
 });

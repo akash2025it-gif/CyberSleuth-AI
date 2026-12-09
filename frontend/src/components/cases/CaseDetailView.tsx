@@ -1,22 +1,38 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  AlertTriangle,
   ChevronRight,
   Clock,
   Edit3,
   FolderInput,
+  Link2,
   Lock,
+  MessageSquare,
+  Plus,
   RefreshCw,
   RotateCcw,
+  Send,
   X,
 } from "lucide-react";
 import gavelCardImg from "../../assets/images/case-gavel-card.jpg";
 import { AlertBanner, Badge, Button, Input } from "../ui";
 import {
   changeCaseStatusApi,
+  createCaseIndicator,
   fetchCaseDetail,
+  fetchCaseIndicators,
+  fetchCaseMemory,
+  fetchCrossCaseMatches,
+  postCaseMemoryMessage,
   updateCaseApi,
 } from "../../lib/api";
-import type { CaseDetailResponse } from "../../types/auth";
+import type {
+  CaseDetailResponse,
+  CaseIndicatorItem,
+  CaseMemoryContextResponse,
+  CrossCaseMatchesResponse,
+  IndicatorType,
+} from "../../types/auth";
 
 interface CaseDetailViewProps {
   token: string;
@@ -41,6 +57,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
   // Modals
   const [showEditModal, setShowEditModal] = useState(false);
   const [editTitle, setEditTitle] = useState("");
+  const [editIncidentDate, setEditIncidentDate] = useState("");
   const [editStation, setEditStation] = useState("");
   const [editDistrict, setEditDistrict] = useState("");
   const [editDescription, setEditDescription] = useState("");
@@ -51,6 +68,22 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
   const [statusReason, setStatusReason] = useState("");
   const [isSavingStatus, setIsSavingStatus] = useState(false);
 
+  // FR-11.1–11.3 Persistent Case Conversation Memory
+  const [memoryContext, setMemoryContext] =
+    useState<CaseMemoryContextResponse | null>(null);
+  const [messageInput, setMessageInput] = useState("");
+  const [messageLanguage, setMessageLanguage] = useState("en");
+  const [isSendingMessage, setIsSendingMessage] = useState(false);
+
+  // FR-2.4 Cross-Case Common Data & Indicators
+  const [indicators, setIndicators] = useState<CaseIndicatorItem[]>([]);
+  const [crossMatches, setCrossMatches] =
+    useState<CrossCaseMatchesResponse | null>(null);
+  const [indType, setIndType] = useState<IndicatorType>("phone");
+  const [indValue, setIndValue] = useState("");
+  const [indSourceRef, setIndSourceRef] = useState("");
+  const [isAddingIndicator, setIsAddingIndicator] = useState(false);
+
   const loadDetail = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -58,9 +91,19 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
       const res = await fetchCaseDetail(token, caseId);
       setDetail(res);
       setEditTitle(res.title);
+      setEditIncidentDate(res.incident_date);
       setEditStation(res.police_station);
       setEditDistrict(res.district);
       setEditDescription(res.description);
+
+      const [memRes, indRes, matchRes] = await Promise.all([
+        fetchCaseMemory(token, caseId).catch(() => null),
+        fetchCaseIndicators(token, caseId).catch(() => []),
+        fetchCrossCaseMatches(token, caseId).catch(() => null),
+      ]);
+      if (memRes) setMemoryContext(memRes);
+      setIndicators(indRes);
+      if (matchRes) setCrossMatches(matchRes);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to load case details.",
@@ -81,6 +124,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
     try {
       const updated = await updateCaseApi(token, caseId, {
         title: editTitle,
+        incident_date: editIncidentDate || undefined,
         police_station: editStation,
         district: editDistrict,
         description: editDescription,
@@ -91,6 +135,60 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
       setError(err instanceof Error ? err.message : "Update failed.");
     } finally {
       setIsSavingEdit(false);
+    }
+  };
+
+  const handleSaveMemoryMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!messageInput.trim()) return;
+    setIsSendingMessage(true);
+    setError(null);
+    try {
+      await postCaseMemoryMessage(token, caseId, {
+        role: "user",
+        content: messageInput.trim(),
+        language: messageLanguage,
+      });
+      setMessageInput("");
+      const updatedMem = await fetchCaseMemory(token, caseId);
+      setMemoryContext(updatedMem);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to persist conversation message.",
+      );
+    } finally {
+      setIsSendingMessage(false);
+    }
+  };
+
+  const handleAddIndicator = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!indValue.trim() || !indSourceRef.trim()) return;
+    setIsAddingIndicator(true);
+    setError(null);
+    try {
+      await createCaseIndicator(token, caseId, {
+        indicator_type: indType,
+        raw_value: indValue.trim(),
+        source_type: "case_intake",
+        source_reference: indSourceRef.trim(),
+      });
+      setIndValue("");
+      setIndSourceRef("");
+      const [indRes, matchRes] = await Promise.all([
+        fetchCaseIndicators(token, caseId),
+        fetchCrossCaseMatches(token, caseId),
+      ]);
+      setIndicators(indRes);
+      setCrossMatches(matchRes);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to register indicator.",
+      );
+    } finally {
+      setIsAddingIndicator(false);
     }
   };
 
@@ -356,6 +454,192 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
           </div>
         )}
 
+        {activeTab === "overview" && (
+          <div className="mt-6 pt-6 border-t border-stone/30 grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Persistent Case Conversation Memory (FR-11.1–11.3) */}
+            <div className="bg-ivory/75 border border-stone/35 rounded-md p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="h-4 w-4 text-crimson" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Case Conversation Memory
+                  </h3>
+                </div>
+                <Badge tone="ivory" mono>
+                  {memoryContext?.message_count ?? 0} SAVED
+                </Badge>
+              </div>
+              <p className="text-[11px] text-obsidian/70">
+                Persisted in local database and strictly isolated to{" "}
+                <span className="font-mono">{detail.crime_number}</span>. History
+                restores automatically whenever this case is reopened.
+              </p>
+
+              <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
+                {!memoryContext || memoryContext.messages.length === 0 ? (
+                  <p className="text-xs text-obsidian/60 italic py-2">
+                    No conversation memory messages saved for this case yet.
+                  </p>
+                ) : (
+                  memoryContext.messages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between text-[10px] font-mono text-obsidian/60">
+                        <span>
+                          {msg.role.toUpperCase()} ({msg.language})
+                        </span>
+                        <span>
+                          {new Date(msg.created_at).toLocaleString()}
+                        </span>
+                      </div>
+                      <p className="text-obsidian">{msg.content}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <form onSubmit={handleSaveMemoryMessage} className="space-y-2.5">
+                <div className="flex gap-2">
+                  <select
+                    aria-label="Conversation language"
+                    value={messageLanguage}
+                    onChange={(e) => setMessageLanguage(e.target.value)}
+                    className="h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  >
+                    <option value="en">English</option>
+                    <option value="ta">Tamil</option>
+                    <option value="mixed">Tamil-English</option>
+                  </select>
+                  <input
+                    type="text"
+                    aria-label="Case conversation message"
+                    placeholder="Add case-specific investigation note or prompt..."
+                    value={messageInput}
+                    onChange={(e) => setMessageInput(e.target.value)}
+                    className="flex-1 h-9 px-3 text-xs bg-white border border-stone/45 rounded-sm text-obsidian placeholder:text-obsidian/45"
+                  />
+                  <Button
+                    type="submit"
+                    variant="danger"
+                    size="sm"
+                    isLoading={isSendingMessage}
+                    leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
+                    className="bg-[#672323] hover:bg-[#531B1B]"
+                  >
+                    Save
+                  </Button>
+                </div>
+              </form>
+            </div>
+
+            {/* Cross-Case Common Data Identification (FR-2.4) */}
+            <div className="bg-ivory/75 border border-stone/35 rounded-md p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Link2 className="h-4 w-4 text-crimson" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-obsidian">
+                    Cross-Case Common Data
+                  </h3>
+                </div>
+                <Badge tone="ivory" mono>
+                  {crossMatches?.matches.length ?? 0} MATCHES
+                </Badge>
+              </div>
+              <p className="text-[11px] text-obsidian/70 leading-relaxed">
+                {crossMatches?.coverage_note ??
+                  "Evaluates registered case indicators and file hashes across your authorized cases."}
+              </p>
+
+              <form
+                onSubmit={handleAddIndicator}
+                className="grid grid-cols-1 sm:grid-cols-12 gap-2"
+              >
+                <select
+                  aria-label="Indicator type"
+                  value={indType}
+                  onChange={(e) => setIndType(e.target.value as IndicatorType)}
+                  className="sm:col-span-3 h-9 px-2 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                >
+                  <option value="phone">Phone</option>
+                  <option value="imei">IMEI</option>
+                  <option value="bank_account">Bank Acct</option>
+                  <option value="name">Name</option>
+                  <option value="ip_address">IP Address</option>
+                </select>
+                <input
+                  type="text"
+                  aria-label="Indicator value"
+                  placeholder="Value (e.g. 9876543210)"
+                  value={indValue}
+                  onChange={(e) => setIndValue(e.target.value)}
+                  className="sm:col-span-4 h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                />
+                <input
+                  type="text"
+                  aria-label="Indicator source reference"
+                  placeholder="Source (e.g. FIR p.2)"
+                  value={indSourceRef}
+                  onChange={(e) => setIndSourceRef(e.target.value)}
+                  className="sm:col-span-3 h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                />
+                <Button
+                  type="submit"
+                  variant="ivory"
+                  size="sm"
+                  isLoading={isAddingIndicator}
+                  leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                  className="sm:col-span-2"
+                >
+                  Add
+                </Button>
+              </form>
+
+              {indicators.length > 0 && (
+                <p className="text-[11px] font-mono text-obsidian/65">
+                  Registered in this case: {indicators.length} indicator(s)
+                </p>
+              )}
+
+              <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
+                {!crossMatches || crossMatches.matches.length === 0 ? (
+                  <p className="text-xs text-obsidian/60 italic">
+                    No verified cross-case common-data matches found across your
+                    other assigned cases.
+                  </p>
+                ) : (
+                  crossMatches.matches.map((m, idx) => (
+                    <div
+                      key={`${m.matched_case_id}-${m.indicator_type}-${idx}`}
+                      className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between font-mono text-[11px]">
+                        <span className="font-semibold text-crimson">
+                          {m.indicator_type.toUpperCase()}: {m.normalized_value}
+                        </span>
+                        <span className="text-obsidian font-semibold">
+                          &rarr; {m.matched_crime_number}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-obsidian/70">
+                        Source: {m.current_case_source_reference} &harr;{" "}
+                        {m.matched_source_reference}
+                      </p>
+                      {m.ambiguity_warning && (
+                        <p className="text-[11px] text-crimson flex items-start gap-1">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <span>{m.ambiguity_warning}</span>
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {activeTab === "evidence" && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -415,6 +699,14 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                 surface="ivory"
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
+                required
+              />
+              <Input
+                label="Incident Date"
+                surface="ivory"
+                type="date"
+                value={editIncidentDate}
+                onChange={(e) => setEditIncidentDate(e.target.value)}
                 required
               />
               <div className="grid grid-cols-2 gap-3">
