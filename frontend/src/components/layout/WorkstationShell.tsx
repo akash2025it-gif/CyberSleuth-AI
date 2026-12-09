@@ -57,7 +57,6 @@ const IO_NAV_ITEMS: NavItem[] = [
     key: "io-evidence",
     label: "Evidence",
     icon: <FolderSearch className="h-4 w-4" aria-hidden="true" />,
-    badge: "M4",
   },
   {
     key: "io-ai-assistant",

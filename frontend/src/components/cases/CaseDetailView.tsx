@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import gavelCardImg from "../../assets/images/case-gavel-card.jpg";
 import { AlertBanner, Badge, Button, Input } from "../ui";
+import { CaseEvidenceWorkspace } from "../evidence/CaseEvidenceWorkspace";
 import {
   changeCaseStatusApi,
   createCaseIndicator,
@@ -671,6 +672,13 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   "No evidence folder assigned yet. Click 'Assign Evidence Folder' to select one manually."}
               </p>
             </div>
+
+            <CaseEvidenceWorkspace
+              token={token}
+              caseId={detail.id}
+              evidenceFolderPath={detail.evidence_folder_path}
+              onAssignFolder={() => onAssignFolder(detail.id)}
+            />
           </div>
         )}
       </section>

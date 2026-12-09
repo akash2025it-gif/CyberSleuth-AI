@@ -17,6 +17,17 @@ import type {
   UserRole,
   UserSummary,
 } from "../types/auth";
+import type {
+  EvidenceCategory,
+  EvidenceFileItem,
+  FileImportReportResponse,
+  FolderScanResponse,
+  IntegrityVerificationResponse,
+  OcrResultResponse,
+  ParsedRecordType,
+  ParsedRecordsPageResponse,
+  ProcessingJobResponse,
+} from "../types/evidence";
 import type { SystemHealth } from "../types/system";
 
 const API_BASE_URL =
@@ -384,6 +395,154 @@ export function fetchCrossCaseMatches(
     {
       method: "GET",
       token,
+    },
+  );
+}
+
+// Milestone 4 — Evidence Inventory, SHA-256 Verification, Parsing, and Optional OCR
+
+export function scanEvidenceFolderApi(
+  token: string,
+  caseId: string,
+): Promise<FolderScanResponse> {
+  return requestJson<FolderScanResponse>(
+    `/api/v1/cases/${caseId}/evidence/scan`,
+    {
+      method: "POST",
+      token,
+    },
+  );
+}
+
+export function listEvidenceFilesApi(
+  token: string,
+  caseId: string,
+): Promise<EvidenceFileItem[]> {
+  return requestJson<EvidenceFileItem[]>(
+    `/api/v1/cases/${caseId}/evidence/files`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function updateEvidenceSelectionApi(
+  token: string,
+  caseId: string,
+  fileId: string,
+  payload: { confirmed_category?: EvidenceCategory; is_selected?: boolean },
+): Promise<EvidenceFileItem> {
+  return requestJson<EvidenceFileItem>(
+    `/api/v1/cases/${caseId}/evidence/files/${fileId}`,
+    {
+      method: "PATCH",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function verifyEvidenceIntegrityApi(
+  token: string,
+  caseId: string,
+): Promise<IntegrityVerificationResponse> {
+  return requestJson<IntegrityVerificationResponse>(
+    `/api/v1/cases/${caseId}/evidence/verify-integrity`,
+    {
+      method: "POST",
+      token,
+    },
+  );
+}
+
+export function processEvidenceApi(
+  token: string,
+  caseId: string,
+  payload: { confirm_processing: boolean; file_ids?: string[] },
+): Promise<ProcessingJobResponse> {
+  return requestJson<ProcessingJobResponse>(
+    `/api/v1/cases/${caseId}/evidence/process`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function listProcessingJobsApi(
+  token: string,
+  caseId: string,
+): Promise<ProcessingJobResponse[]> {
+  return requestJson<ProcessingJobResponse[]>(
+    `/api/v1/cases/${caseId}/evidence/jobs`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function resumeProcessingJobApi(
+  token: string,
+  caseId: string,
+  jobId: string,
+): Promise<ProcessingJobResponse> {
+  return requestJson<ProcessingJobResponse>(
+    `/api/v1/cases/${caseId}/evidence/jobs/${jobId}/resume`,
+    {
+      method: "POST",
+      token,
+    },
+  );
+}
+
+export function fetchFileImportReportApi(
+  token: string,
+  caseId: string,
+  fileId: string,
+): Promise<FileImportReportResponse> {
+  return requestJson<FileImportReportResponse>(
+    `/api/v1/cases/${caseId}/evidence/files/${fileId}/report`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function fetchParsedRecordsApi(
+  token: string,
+  caseId: string,
+  recordType: ParsedRecordType,
+  page = 1,
+  pageSize = 20,
+): Promise<ParsedRecordsPageResponse> {
+  const qs = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return requestJson<ParsedRecordsPageResponse>(
+    `/api/v1/cases/${caseId}/evidence/records/${recordType}?${qs.toString()}`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function triggerOptionalOcrApi(
+  token: string,
+  caseId: string,
+  payload: { confirm_ocr: boolean; file_ids: string[]; language?: string },
+): Promise<OcrResultResponse> {
+  return requestJson<OcrResultResponse>(
+    `/api/v1/cases/${caseId}/evidence/ocr`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
     },
   );
 }

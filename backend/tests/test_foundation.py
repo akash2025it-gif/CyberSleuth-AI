@@ -88,6 +88,13 @@ def test_orm_tables_and_case_creation(db_session) -> None:
         "case_conversation_messages",
         "case_indicators",
         "evidence_files",
+        "evidence_processing_jobs",
+        "evidence_rejected_rows",
+        "cdr_records",
+        "ipdr_records",
+        "caf_records",
+        "bank_transactions",
+        "document_extracts",
         "audit_logs",
         "system_settings",
     }

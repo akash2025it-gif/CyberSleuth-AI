@@ -1,0 +1,986 @@
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  Eye,
+  FileSearch,
+  FolderSearch,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  ScanText,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { AlertBanner, Badge, Button, EmptyState } from "../ui";
+import {
+  fetchFileImportReportApi,
+  fetchParsedRecordsApi,
+  listEvidenceFilesApi,
+  listProcessingJobsApi,
+  processEvidenceApi,
+  resumeProcessingJobApi,
+  scanEvidenceFolderApi,
+  triggerOptionalOcrApi,
+  updateEvidenceSelectionApi,
+  verifyEvidenceIntegrityApi,
+} from "../../lib/api";
+import type {
+  EvidenceCategory,
+  EvidenceFileItem,
+  FileImportReportResponse,
+  IntegrityVerificationResponse,
+  ParsedRecordType,
+  ParsedRecordsPageResponse,
+  ProcessingJobResponse,
+} from "../../types/evidence";
+
+interface CaseEvidenceWorkspaceProps {
+  token: string;
+  caseId: string;
+  evidenceFolderPath: string | null;
+  onAssignFolder: () => void;
+  onDataChanged?: () => void;
+}
+
+const EDITABLE_CATEGORIES: Array<{ value: EvidenceCategory; label: string }> = [
+  { value: "cdr", label: "CDR" },
+  { value: "ipdr", label: "IPDR" },
+  { value: "caf", label: "CAF" },
+  { value: "bank", label: "Bank Statement" },
+  { value: "document", label: "Document / PDF" },
+  { value: "image", label: "Image" },
+  { value: "other", label: "Other Text" },
+];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function statusBadgeTone(
+  status: string,
+): "accent" | "ivory" | "neutral" | "critical" {
+  switch (status) {
+    case "parsed":
+    case "verified":
+    case "completed":
+      return "accent";
+    case "parsed_with_warnings":
+    case "completed_with_warnings":
+    case "confirmed":
+      return "ivory";
+    case "failed":
+    case "mismatch":
+    case "missing":
+      return "critical";
+    default:
+      return "neutral";
+  }
+}
+
+export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
+  token,
+  caseId,
+  evidenceFolderPath,
+  onAssignFolder,
+  onDataChanged,
+}) => {
+  const [files, setFiles] = useState<EvidenceFileItem[]>([]);
+  const [jobs, setJobs] = useState<ProcessingJobResponse[]>([]);
+  const [scanWarnings, setScanWarnings] = useState<string[]>([]);
+  const [integrityResult, setIntegrityResult] =
+    useState<IntegrityVerificationResponse | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isScanning, setIsScanning] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isRunningOcr, setIsRunningOcr] = useState(false);
+
+  // Explicit investigator confirmation modals
+  const [showConfirmParseModal, setShowConfirmParseModal] = useState(false);
+  const [showConfirmOcrModal, setShowConfirmOcrModal] = useState(false);
+  const [ocrLanguage, setOcrLanguage] = useState("eng");
+
+  // Import & rejection report drawer/modal
+  const [activeReport, setActiveReport] =
+    useState<FileImportReportResponse | null>(null);
+
+  // Parsed records inspection tab
+  const [recordTab, setRecordTab] = useState<ParsedRecordType>("cdr");
+  const [recordsPage, setRecordsPage] =
+    useState<ParsedRecordsPageResponse | null>(null);
+  const [recordsLoading, setRecordsLoading] = useState(false);
+
+  const loadWorkspace = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [fileRows, jobRows] = await Promise.all([
+        listEvidenceFilesApi(token, caseId),
+        listProcessingJobsApi(token, caseId),
+      ]);
+      setFiles(fileRows);
+      setJobs(jobRows);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to load evidence inventory.",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [caseId, token]);
+
+  const loadParsedRecords = useCallback(
+    async (type: ParsedRecordType) => {
+      setRecordsLoading(true);
+      try {
+        const res = await fetchParsedRecordsApi(token, caseId, type, 1, 20);
+        setRecordsPage(res);
+      } catch {
+        setRecordsPage(null);
+      } finally {
+        setRecordsLoading(false);
+      }
+    },
+    [caseId, token],
+  );
+
+  useEffect(() => {
+    void loadWorkspace();
+  }, [loadWorkspace]);
+
+  useEffect(() => {
+    void loadParsedRecords(recordTab);
+  }, [loadParsedRecords, recordTab]);
+
+  const selectedSupportedFiles = useMemo(
+    () =>
+      files.filter(
+        (f) => f.is_selected && f.processing_status !== "unsupported",
+      ),
+    [files],
+  );
+
+  const ocrEligibleFiles = useMemo(
+    () =>
+      files.filter(
+        (f) =>
+          f.is_selected &&
+          (f.ocr_recommended ||
+            f.file_extension === ".pdf" ||
+            f.detected_category === "image"),
+      ),
+    [files],
+  );
+
+  const handleScanFolder = async () => {
+    setIsScanning(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await scanEvidenceFolderApi(token, caseId);
+      setFiles(res.files);
+      setScanWarnings(res.warnings);
+      setStatusMessage(
+        `Scanned ${res.scanned_count} file(s): ${res.supported_count} supported, ${res.unsupported_count} unsupported. Original files untouched; ready for investigator review.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Folder scan failed.");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const handleVerifyIntegrity = async () => {
+    setIsVerifying(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const res = await verifyEvidenceIntegrityApi(token, caseId);
+      setIntegrityResult(res);
+      await loadWorkspace();
+      setStatusMessage(
+        `SHA-256 verification finished: ${res.verified_count} verified, ${res.mismatch_count} mismatch, ${res.missing_count} missing.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Integrity verification failed.",
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleUpdateFile = async (
+    fileId: string,
+    payload: { confirmed_category?: EvidenceCategory; is_selected?: boolean },
+  ) => {
+    setError(null);
+    try {
+      const updated = await updateEvidenceSelectionApi(
+        token,
+        caseId,
+        fileId,
+        payload,
+      );
+      setFiles((prev) => prev.map((f) => (f.id === fileId ? updated : f)));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to update file selection.",
+      );
+    }
+  };
+
+  const handleConfirmProcess = async () => {
+    setIsProcessing(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const job = await processEvidenceApi(token, caseId, {
+        confirm_processing: true,
+        file_ids: selectedSupportedFiles.map((f) => f.id),
+      });
+      setShowConfirmParseModal(false);
+      await loadWorkspace();
+      await loadParsedRecords(recordTab);
+      setStatusMessage(
+        `Batch job ${job.status}: ${job.completed_files}/${job.total_files} file(s) completed, ${job.total_parsed_rows} row(s) parsed, ${job.total_rejected_rows} row(s) rejected.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Batch processing failed.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleResumeJob = async (jobId: string) => {
+    setIsProcessing(true);
+    setError(null);
+    try {
+      const job = await resumeProcessingJobApi(token, caseId, jobId);
+      await loadWorkspace();
+      await loadParsedRecords(recordTab);
+      setStatusMessage(
+        `Resumed job ${job.status}: ${job.completed_files}/${job.total_files} file(s), ${job.total_parsed_rows} total parsed.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resume job.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleConfirmOcr = async () => {
+    setIsRunningOcr(true);
+    setError(null);
+    try {
+      const res = await triggerOptionalOcrApi(token, caseId, {
+        confirm_ocr: true,
+        file_ids: ocrEligibleFiles.map((f) => f.id),
+        language: ocrLanguage,
+      });
+      setShowConfirmOcrModal(false);
+      await loadWorkspace();
+      if (recordTab === "documents") {
+        await loadParsedRecords("documents");
+      }
+      setStatusMessage(res.message);
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "OCR execution failed.");
+    } finally {
+      setIsRunningOcr(false);
+    }
+  };
+
+  const handleOpenImportReport = async (fileId: string) => {
+    setError(null);
+    try {
+      const report = await fetchFileImportReportApi(token, caseId, fileId);
+      setActiveReport(report);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load report.");
+    }
+  };
+
+  const latestJob = jobs[0] ?? null;
+
+  if (!evidenceFolderPath) {
+    return (
+      <EmptyState
+        surface="ivory"
+        title="No Evidence Folder Assigned"
+        description="CyberSleuth AI never auto-selects folders or parses files automatically. Manually assign a single read-only local evidence folder to begin intake."
+        icon={<FolderSearch className="h-6 w-6" />}
+        action={
+          <Button variant="danger" size="sm" onClick={onAssignFolder}>
+            Assign Evidence Folder
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      {/* Action Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-ivory/80 border border-stone/40">
+        <div className="space-y-0.5 min-w-0">
+          <p className="text-[11px] font-mono uppercase tracking-wider text-obsidian/60">
+            Read-Only Evidence Source Folder
+          </p>
+          <p className="text-xs font-mono text-obsidian truncate">
+            {evidenceFolderPath}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isScanning}
+            leftIcon={<FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void handleScanFolder()}
+          >
+            Scan Folder
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            disabled={files.length === 0}
+            isLoading={isVerifying}
+            leftIcon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void handleVerifyIntegrity()}
+          >
+            Verify SHA-256
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            disabled={ocrEligibleFiles.length === 0}
+            leftIcon={<ScanText className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => setShowConfirmOcrModal(true)}
+          >
+            Optional OCR ({ocrEligibleFiles.length})
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            className="bg-[#672323] hover:bg-[#531B1B]"
+            disabled={selectedSupportedFiles.length === 0}
+            leftIcon={<Play className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => setShowConfirmParseModal(true)}
+          >
+            Process Selected ({selectedSupportedFiles.length})
+          </Button>
+        </div>
+      </div>
+
+      {error && <AlertBanner tone="critical" title="Evidence Operation Error" message={error} />}
+
+      {statusMessage && (
+        <AlertBanner tone="success" title="Evidence Status" message={statusMessage} />
+      )}
+
+      {scanWarnings.length > 0 && (
+        <AlertBanner
+          tone="warning"
+          title={`Scan Warnings (${scanWarnings.length})`}
+          message={scanWarnings.slice(0, 4).join(" | ")}
+        />
+      )}
+
+      {integrityResult && integrityResult.mismatch_count > 0 && (
+        <AlertBanner
+          tone="critical"
+          title="SHA-256 Integrity Alert"
+          message={`${integrityResult.mismatch_count} file(s) differ from baseline SHA-256 hashes and are blocked from parsing.`}
+        />
+      )}
+
+      {latestJob && (
+        <div className="p-3.5 rounded-md bg-white border border-stone/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge tone={statusBadgeTone(latestJob.status)} mono>
+              JOB: {latestJob.status.toUpperCase()}
+            </Badge>
+            <span className="text-obsidian">
+              Files: <strong>{latestJob.completed_files}</strong>/{latestJob.total_files}
+              {latestJob.failed_files > 0 && (
+                <span className="text-crimson font-semibold">
+                  {" "}
+                  ({latestJob.failed_files} failed)
+                </span>
+              )}
+            </span>
+            <span className="text-obsidian/80 font-mono">
+              Read: {latestJob.total_rows_read} • Parsed: {latestJob.total_parsed_rows} • Rejected:{" "}
+              {latestJob.total_rejected_rows}
+            </span>
+          </div>
+          {(latestJob.status === "interrupted" ||
+            latestJob.status === "failed" ||
+            latestJob.completed_files < latestJob.total_files) && (
+            <Button
+              variant="ivory"
+              size="sm"
+              isLoading={isProcessing}
+              leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => void handleResumeJob(latestJob.id)}
+            >
+              Resume Job
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Evidence File Inventory Table */}
+      <div className="rounded-md border border-stone/40 bg-white overflow-hidden">
+        <div className="px-4 py-3 bg-ivory/60 border-b border-stone/35 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FileSearch className="h-4 w-4 text-crimson" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-obsidian">
+              Inventoried Evidence Files ({files.length})
+            </h3>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-obsidian hover:text-obsidian"
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void loadWorkspace()}
+          >
+            Refresh
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <div className="p-8 text-center text-xs text-obsidian/70">
+            Loading case evidence inventory...
+          </div>
+        ) : files.length === 0 ? (
+          <div className="p-8 text-center space-y-2">
+            <p className="text-sm font-semibold text-obsidian">
+              Folder assigned, not scanned yet
+            </p>
+            <p className="text-xs text-obsidian/70">
+              Click <strong>Scan Folder</strong> to compute read-only SHA-256 hashes and inventory supported files without modifying or auto-parsing anything.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-stone/35 bg-ivory/40 text-[11px] uppercase tracking-wider text-obsidian/70">
+                  <th className="py-2.5 px-3">Use</th>
+                  <th className="py-2.5 px-3">File &amp; Path</th>
+                  <th className="py-2.5 px-3">Size</th>
+                  <th className="py-2.5 px-3">SHA-256 Digest</th>
+                  <th className="py-2.5 px-3">Category</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Parsed / Rejected</th>
+                  <th className="py-2.5 px-3 text-right">Summary</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone/25">
+                {files.map((file) => {
+                  const isUnsupported = file.processing_status === "unsupported";
+                  const activeCat = file.confirmed_category ?? file.detected_category;
+                  return (
+                    <tr key={file.id} className="hover:bg-ivory/40">
+                      <td className="py-2.5 px-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${file.original_filename}`}
+                          checked={file.is_selected}
+                          disabled={isUnsupported}
+                          onChange={(e) =>
+                            void handleUpdateFile(file.id, {
+                              is_selected: e.target.checked,
+                            })
+                          }
+                        />
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <div className="font-medium text-obsidian">
+                          {file.original_filename}
+                        </div>
+                        <div className="text-[11px] font-mono text-obsidian/60">
+                          {file.relative_path}
+                        </div>
+                        {file.ocr_recommended && (
+                          <span className="inline-block mt-0.5 text-[10px] font-mono text-crimson">
+                            OCR recommended ({file.ocr_status ?? "pending"})
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-obsidian/80 whitespace-nowrap">
+                        {formatBytes(file.file_size_bytes)}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono">
+                        <div
+                          className="text-[11px] text-obsidian"
+                          title={file.sha256_hash}
+                        >
+                          {file.sha256_hash.slice(0, 14)}…
+                        </div>
+                        <Badge tone={statusBadgeTone(file.integrity_status)} mono>
+                          {file.integrity_status}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        {isUnsupported ? (
+                          <Badge tone="critical" mono>
+                            UNSUPPORTED
+                          </Badge>
+                        ) : (
+                          <select
+                            aria-label={`Category for ${file.original_filename}`}
+                            value={activeCat}
+                            onChange={(e) =>
+                              void handleUpdateFile(file.id, {
+                                confirmed_category: e.target
+                                  .value as EvidenceCategory,
+                              })
+                            }
+                            className="h-8 px-2 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                          >
+                            {EDITABLE_CATEGORIES.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge tone={statusBadgeTone(file.processing_status)} mono>
+                          {file.processing_status}
+                        </Badge>
+                        {file.error_message && (
+                          <p className="text-[10px] text-crimson mt-1 max-w-[180px] truncate" title={file.error_message}>
+                            {file.error_message}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                        <span className="text-obsidian font-semibold">
+                          {file.parsed_rows_count}
+                        </span>{" "}
+                        / {file.total_rows_read}
+                        {file.rejected_rows_count > 0 && (
+                          <span className="text-crimson font-semibold ml-1.5">
+                            ({file.rejected_rows_count} rej)
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <Button
+                          variant="ivory"
+                          size="sm"
+                          leftIcon={<Eye className="h-3 w-3" aria-hidden="true" />}
+                          onClick={() => void handleOpenImportReport(file.id)}
+                        >
+                          Report
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Parsed Evidence Preview with Source References */}
+      <div className="rounded-md border border-stone/40 bg-white overflow-hidden">
+        <div className="px-4 py-3 bg-ivory/60 border-b border-stone/35 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-crimson" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-obsidian">
+              Parsed Evidence Records (Source-Linked)
+            </h3>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ["cdr", "CDR"],
+                ["ipdr", "IPDR"],
+                ["caf", "CAF"],
+                ["bank", "Bank"],
+                ["documents", "Documents / OCR"],
+              ] as Array<[ParsedRecordType, string]>
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setRecordTab(key)}
+                className={`px-3 py-1 rounded-sm text-xs font-medium transition-colors ${
+                  recordTab === key
+                    ? "bg-[#672323] text-ivory"
+                    : "bg-white border border-stone/40 text-obsidian hover:bg-ivory"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="p-4">
+          {recordsLoading ? (
+            <p className="text-xs text-obsidian/70">Loading parsed records...</p>
+          ) : !recordsPage || recordsPage.items.length === 0 ? (
+            <p className="text-xs text-obsidian/65 italic">
+              No parsed {recordTab.toUpperCase()} records in this case yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono text-obsidian/65">
+                Showing {recordsPage.items.length} of {recordsPage.total_count} record(s)
+              </p>
+              <div className="overflow-x-auto border border-stone/30 rounded-sm">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-stone/30 bg-ivory/50 text-[11px] font-mono text-obsidian/75">
+                      <th className="py-2 px-2.5">Source Ref</th>
+                      {recordTab === "cdr" && (
+                        <>
+                          <th className="py-2 px-2.5">Calling</th>
+                          <th className="py-2 px-2.5">Called</th>
+                          <th className="py-2 px-2.5">Timestamp</th>
+                          <th className="py-2 px-2.5">Dur(s)</th>
+                          <th className="py-2 px-2.5">IMEI / Cell</th>
+                        </>
+                      )}
+                      {recordTab === "ipdr" && (
+                        <>
+                          <th className="py-2 px-2.5">Source IP</th>
+                          <th className="py-2 px-2.5">Dest IP</th>
+                          <th className="py-2 px-2.5">Public IP / NAT</th>
+                          <th className="py-2 px-2.5">Bytes</th>
+                        </>
+                      )}
+                      {recordTab === "caf" && (
+                        <>
+                          <th className="py-2 px-2.5">MSISDN</th>
+                          <th className="py-2 px-2.5">Subscriber</th>
+                          <th className="py-2 px-2.5">SIM ICCID</th>
+                          <th className="py-2 px-2.5">Operator / Circle</th>
+                        </>
+                      )}
+                      {recordTab === "bank" && (
+                        <>
+                          <th className="py-2 px-2.5">Date</th>
+                          <th className="py-2 px-2.5">Narration</th>
+                          <th className="py-2 px-2.5">Debit</th>
+                          <th className="py-2 px-2.5">Credit</th>
+                          <th className="py-2 px-2.5">Balance</th>
+                        </>
+                      )}
+                      {recordTab === "documents" && (
+                        <>
+                          <th className="py-2 px-2.5">Method</th>
+                          <th className="py-2 px-2.5">Confidence</th>
+                          <th className="py-2 px-2.5">Extracted Text Preview</th>
+                        </>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone/20">
+                    {recordsPage.items.map((item) => (
+                      <tr key={String(item.id)}>
+                        <td className="py-2 px-2.5 font-mono text-[11px] text-obsidian/80 whitespace-nowrap">
+                          {String(item.raw_reference ?? "")}
+                        </td>
+                        {recordTab === "cdr" && (
+                          <>
+                            <td className="py-2 px-2.5 font-mono">{String(item.calling_number ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.called_number ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.call_datetime_raw ?? item.call_datetime ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.duration_seconds ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono text-[11px]">
+                              {String(item.imei ?? "—")} / {String(item.cell_id ?? "—")}
+                            </td>
+                          </>
+                        )}
+                        {recordTab === "ipdr" && (
+                          <>
+                            <td className="py-2 px-2.5 font-mono">{String(item.source_ip ?? "—")}:{String(item.source_port ?? "")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.destination_ip ?? "—")}:{String(item.destination_port ?? "")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.public_ip ?? "—")} ({String(item.nat_info ?? "—")})</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.data_volume_bytes ?? "—")}</td>
+                          </>
+                        )}
+                        {recordTab === "caf" && (
+                          <>
+                            <td className="py-2 px-2.5 font-mono">{String(item.msisdn ?? "—")}</td>
+                            <td className="py-2 px-2.5">{String(item.subscriber_name ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.sim_iccid ?? "—")}</td>
+                            <td className="py-2 px-2.5">{String(item.operator_name ?? "—")} / {String(item.circle_name ?? "—")}</td>
+                          </>
+                        )}
+                        {recordTab === "bank" && (
+                          <>
+                            <td className="py-2 px-2.5 font-mono">{String(item.transaction_date_raw ?? item.transaction_date ?? "—")}</td>
+                            <td className="py-2 px-2.5 max-w-[260px] truncate">{String(item.narration ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono text-crimson">{String(item.debit_amount ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono text-obsidian">{String(item.credit_amount ?? "—")}</td>
+                            <td className="py-2 px-2.5 font-mono">{String(item.balance_amount ?? "—")}</td>
+                          </>
+                        )}
+                        {recordTab === "documents" && (
+                          <>
+                            <td className="py-2 px-2.5 font-mono">{String(item.extraction_method ?? "")}</td>
+                            <td className="py-2 px-2.5 font-mono">{item.ocr_confidence != null ? `${String(item.ocr_confidence)}%` : "—"}</td>
+                            <td className="py-2 px-2.5 max-w-[360px] truncate">{String(item.extracted_text ?? "")}</td>
+                          </>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Explicit Confirmation Modal Before Parsing */}
+      {showConfirmParseModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+              <h2 className="text-sm font-bold">Confirm Evidence Parsing</h2>
+              <button
+                type="button"
+                aria-label="Close parse confirmation"
+                onClick={() => setShowConfirmParseModal(false)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex items-start gap-2.5 p-3 rounded-sm bg-white border border-stone/40">
+                <CheckCircle2 className="h-4 w-4 text-champagne shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-semibold text-obsidian">
+                    Ready to parse {selectedSupportedFiles.length} confirmed file(s)
+                  </p>
+                  <p className="text-obsidian/70">
+                    Each file undergoes SHA-256 verification immediately before parsing. Original evidence files remain untouched and read-only, and rejected rows are recorded explicitly.
+                  </p>
+                </div>
+              </div>
+              <div className="max-h-36 overflow-y-auto space-y-1 text-[11px] font-mono bg-white p-2.5 border border-stone/35 rounded-sm">
+                {selectedSupportedFiles.map((f) => (
+                  <div key={f.id} className="flex justify-between">
+                    <span className="truncate">{f.original_filename}</span>
+                    <span className="text-obsidian/65 uppercase">
+                      {f.confirmed_category ?? f.detected_category}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ivory"
+                  size="sm"
+                  onClick={() => setShowConfirmParseModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  className="bg-[#672323] hover:bg-[#531B1B]"
+                  isLoading={isProcessing}
+                  onClick={() => void handleConfirmProcess()}
+                >
+                  Confirm &amp; Start Parsing
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit Optional OCR Modal */}
+      {showConfirmOcrModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+              <h2 className="text-sm font-bold">Run Optional Local OCR</h2>
+              <button
+                type="button"
+                aria-label="Close OCR modal"
+                onClick={() => setShowConfirmOcrModal(false)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="p-5 space-y-4 text-xs">
+              <p className="text-obsidian/80 leading-relaxed">
+                OCR is optional and runs locally via Tesseract without modifying original PDFs or images. Extracted text is stored separately in the case database.
+              </p>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">
+                  Tesseract Language Pack
+                </label>
+                <select
+                  value={ocrLanguage}
+                  onChange={(e) => setOcrLanguage(e.target.value)}
+                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm text-xs"
+                >
+                  <option value="eng">English (eng)</option>
+                  <option value="tam+eng">Tamil + English (tam+eng)</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ivory"
+                  size="sm"
+                  onClick={() => setShowConfirmOcrModal(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  className="bg-[#672323] hover:bg-[#531B1B]"
+                  isLoading={isRunningOcr}
+                  onClick={() => void handleConfirmOcr()}
+                >
+                  Run OCR on {ocrEligibleFiles.length} File(s)
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* File Import & Rejection Report Modal (FR-5.6) */}
+      {activeReport && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-2xl bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+              <h2 className="text-sm font-bold">
+                Import Summary &amp; Integrity Report — {activeReport.file.original_filename}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close import report"
+                onClick={() => setActiveReport(null)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 rounded-sm border border-stone/35">
+                <div>
+                  <span className="text-obsidian/60 block text-[10px] uppercase">Rows Read</span>
+                  <strong className="text-sm font-mono">{activeReport.file.total_rows_read}</strong>
+                </div>
+                <div>
+                  <span className="text-obsidian/60 block text-[10px] uppercase">Parsed Rows</span>
+                  <strong className="text-sm font-mono">{activeReport.file.parsed_rows_count}</strong>
+                </div>
+                <div>
+                  <span className="text-obsidian/60 block text-[10px] uppercase">Rejected Rows</span>
+                  <strong className="text-sm font-mono text-crimson">{activeReport.file.rejected_rows_count}</strong>
+                </div>
+                <div>
+                  <span className="text-obsidian/60 block text-[10px] uppercase">Header Row</span>
+                  <strong className="text-sm font-mono">{activeReport.file.detected_header_row ?? "N/A"}</strong>
+                </div>
+              </div>
+
+              <div className="bg-white p-3 rounded-sm border border-stone/35 space-y-1 font-mono text-[11px]">
+                <div>SHA-256: {activeReport.file.sha256_hash}</div>
+                <div>Integrity: {activeReport.file.integrity_status.toUpperCase()}</div>
+              </div>
+
+              {activeReport.file.warnings_json && activeReport.file.warnings_json.length > 0 && (
+                <div className="bg-white p-3 rounded-sm border border-crimson/40 space-y-1">
+                  <div className="font-semibold text-crimson flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Warnings
+                  </div>
+                  <ul className="list-disc pl-5 space-y-0.5 text-obsidian/80">
+                    {activeReport.file.warnings_json.map((w, i) => (
+                      <li key={i}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <h3 className="font-semibold text-obsidian">
+                  Rejected Rows Detail ({activeReport.rejected_rows.length})
+                </h3>
+                {activeReport.rejected_rows.length === 0 ? (
+                  <p className="text-obsidian/65 italic">
+                    Zero rows rejected for this file.
+                  </p>
+                ) : (
+                  <div className="border border-stone/35 rounded-sm bg-white overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-[11px]">
+                      <thead>
+                        <tr className="border-b border-stone/30 bg-ivory/50 font-mono">
+                          <th className="py-1.5 px-2.5">Row/Page</th>
+                          <th className="py-1.5 px-2.5">Reason Code</th>
+                          <th className="py-1.5 px-2.5">Detail</th>
+                          <th className="py-1.5 px-2.5">Raw Excerpt</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-stone/20">
+                        {activeReport.rejected_rows.map((r) => (
+                          <tr key={r.id}>
+                            <td className="py-1.5 px-2.5 font-mono whitespace-nowrap">
+                              {r.source_page_number ? `p.${r.source_page_number} ` : ""}
+                              r.{r.source_row_number}
+                            </td>
+                            <td className="py-1.5 px-2.5 font-mono text-crimson">{r.reason_code}</td>
+                            <td className="py-1.5 px-2.5">{r.reason_detail}</td>
+                            <td className="py-1.5 px-2.5 font-mono max-w-[220px] truncate">{r.raw_excerpt}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

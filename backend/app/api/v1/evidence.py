@@ -1,0 +1,232 @@
+"""Evidence intake, SHA-256 verification, batch parsing, and optional OCR endpoints (IO-only)."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_permission
+from app.core.rbac import Permission
+from app.db.session import get_db
+from app.models.user import User, UserSession
+from app.schemas.evidence import (
+    BankTransactionItem,
+    CAFRecordItem,
+    CDRRecordItem,
+    DocumentExtractItem,
+    EvidenceFileItem,
+    EvidenceFileSelectionUpdate,
+    FileImportReportResponse,
+    FolderScanResponse,
+    IPDRRecordItem,
+    IntegrityVerificationResponse,
+    OcrResultResponse,
+    OcrTriggerRequest,
+    ParsedRecordsPageResponse,
+    ProcessEvidenceRequest,
+    ProcessingJobResponse,
+    RejectedRowItem,
+)
+from app.services.evidence_service import (
+    list_case_evidence_files,
+    scan_case_evidence_folder,
+    update_evidence_file_selection,
+    verify_case_evidence_integrity,
+)
+from app.services.processing_service import (
+    get_file_import_report,
+    list_case_jobs,
+    query_parsed_records,
+    resume_evidence_processing_job,
+    start_evidence_processing,
+    trigger_explicit_ocr,
+)
+
+router = APIRouter(prefix="/cases/{case_id}/evidence", tags=["evidence"])
+
+
+@router.post("/scan", response_model=FolderScanResponse)
+def scan_folder(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> FolderScanResponse:
+    officer, _ = auth_ctx
+    result = scan_case_evidence_folder(db, case_id=case_id, officer=officer)
+    return FolderScanResponse(
+        case_id=result["case_id"],
+        folder_path=result["folder_path"],
+        scanned_count=result["scanned_count"],
+        supported_count=result["supported_count"],
+        unsupported_count=result["unsupported_count"],
+        integrity_mismatch_count=result["integrity_mismatch_count"],
+        missing_count=result["missing_count"],
+        warnings=result["warnings"],
+        files=[EvidenceFileItem.model_validate(f) for f in result["files"]],
+    )
+
+
+@router.get("/files", response_model=list[EvidenceFileItem])
+def list_files(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> list[EvidenceFileItem]:
+    officer, _ = auth_ctx
+    rows = list_case_evidence_files(db, case_id=case_id, officer=officer)
+    return [EvidenceFileItem.model_validate(r) for r in rows]
+
+
+@router.patch("/files/{file_id}", response_model=EvidenceFileItem)
+def update_file_selection(
+    case_id: uuid.UUID,
+    file_id: uuid.UUID,
+    payload: EvidenceFileSelectionUpdate,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> EvidenceFileItem:
+    officer, _ = auth_ctx
+    updated = update_evidence_file_selection(
+        db,
+        case_id=case_id,
+        file_id=file_id,
+        officer=officer,
+        confirmed_category=(
+            payload.confirmed_category.value if payload.confirmed_category else None
+        ),
+        is_selected=payload.is_selected,
+    )
+    return EvidenceFileItem.model_validate(updated)
+
+
+@router.post("/verify-integrity", response_model=IntegrityVerificationResponse)
+def verify_integrity(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> IntegrityVerificationResponse:
+    officer, _ = auth_ctx
+    res = verify_case_evidence_integrity(db, case_id=case_id, officer=officer)
+    return IntegrityVerificationResponse(**res)
+
+
+@router.post("/process", response_model=ProcessingJobResponse)
+def process_selected_evidence(
+    case_id: uuid.UUID,
+    payload: ProcessEvidenceRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> ProcessingJobResponse:
+    officer, _ = auth_ctx
+    job = start_evidence_processing(
+        db,
+        case_id=case_id,
+        officer=officer,
+        confirm_processing=payload.confirm_processing,
+        file_ids=payload.file_ids,
+    )
+    return ProcessingJobResponse.model_validate(job)
+
+
+@router.get("/jobs", response_model=list[ProcessingJobResponse])
+def list_jobs(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> list[ProcessingJobResponse]:
+    officer, _ = auth_ctx
+    jobs = list_case_jobs(db, case_id=case_id, officer=officer)
+    return [ProcessingJobResponse.model_validate(j) for j in jobs]
+
+
+@router.post("/jobs/{job_id}/resume", response_model=ProcessingJobResponse)
+def resume_job(
+    case_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> ProcessingJobResponse:
+    officer, _ = auth_ctx
+    job = resume_evidence_processing_job(db, case_id=case_id, job_id=job_id, officer=officer)
+    return ProcessingJobResponse.model_validate(job)
+
+
+@router.get("/files/{file_id}/report", response_model=FileImportReportResponse)
+def get_import_report(
+    case_id: uuid.UUID,
+    file_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> FileImportReportResponse:
+    officer, _ = auth_ctx
+    ev, rejected = get_file_import_report(db, case_id=case_id, file_id=file_id, officer=officer)
+    return FileImportReportResponse(
+        file=EvidenceFileItem.model_validate(ev),
+        rejected_rows=[RejectedRowItem.model_validate(r) for r in rejected],
+    )
+
+
+@router.get("/records/{record_type}", response_model=ParsedRecordsPageResponse)
+def get_parsed_records(
+    case_id: uuid.UUID,
+    record_type: str,
+    evidence_file_id: uuid.UUID | None = None,
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=25, ge=1, le=100),
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> ParsedRecordsPageResponse:
+    officer, _ = auth_ctx
+    total, rows = query_parsed_records(
+        db,
+        case_id=case_id,
+        officer=officer,
+        record_type=record_type,
+        evidence_file_id=evidence_file_id,
+        page=page,
+        page_size=page_size,
+    )
+    schema_map = {
+        "cdr": CDRRecordItem,
+        "ipdr": IPDRRecordItem,
+        "caf": CAFRecordItem,
+        "bank": BankTransactionItem,
+        "documents": DocumentExtractItem,
+    }
+    schema_cls = schema_map[record_type]
+    items = [schema_cls.model_validate(r).model_dump(mode="json") for r in rows]
+    return ParsedRecordsPageResponse(
+        record_type=record_type,  # type: ignore[arg-type]
+        total_count=total,
+        page=page,
+        page_size=page_size,
+        items=items,
+    )
+
+
+@router.post("/ocr", response_model=OcrResultResponse)
+def run_optional_ocr(
+    case_id: uuid.UUID,
+    payload: OcrTriggerRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OCR)),
+    db: Session = Depends(get_db),
+) -> OcrResultResponse:
+    officer, _ = auth_ctx
+    res = trigger_explicit_ocr(
+        db,
+        case_id=case_id,
+        officer=officer,
+        confirm_ocr=payload.confirm_ocr,
+        file_ids=payload.file_ids,
+        language=payload.language,
+    )
+    return OcrResultResponse(
+        case_id=res["case_id"],
+        ocr_available=res["ocr_available"],
+        processed_count=res["processed_count"],
+        failed_count=res["failed_count"],
+        message=res["message"],
+        files=[EvidenceFileItem.model_validate(f) for f in res["files"]],
+    )

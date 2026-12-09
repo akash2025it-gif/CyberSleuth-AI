@@ -6,6 +6,7 @@ import { IOCommandCentre } from "./components/io/IOCommandCentre";
 import { CaseManagementView } from "./components/cases/CaseManagementView";
 import { CaseDetailView } from "./components/cases/CaseDetailView";
 import { AssignEvidenceFolderView } from "./components/cases/AssignEvidenceFolderView";
+import { EvidenceWorkspaceView } from "./components/evidence/EvidenceWorkspaceView";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { UserManagementView } from "./components/admin/UserManagementView";
 import { AuditLogView } from "./components/admin/AuditLogView";
@@ -425,17 +426,11 @@ export const App: React.FC = () => {
         );
       case "io-evidence":
         return (
-          <ModuleReadinessView
-            milestone="Milestone 4"
-            title="Digital Evidence Inventory & Parsing"
-            description="SHA-256 pre-parse verification, file classification confirmation, and structured CDR/IPDR/CAF/Bank parsing activate in Milestone 4."
-            capabilities={[
-              "Scan assigned case evidence folders in read-only mode without modifying original files.",
-              "Compute SHA-256 digests and track every parsed row back to its exact source file and row/page.",
-              "Isolate file-level failures with explicit rejection counts and zero silent drops.",
-            ]}
-            returnLabel="Open Case Directory"
-            onReturn={() => handleNavigate("io-cases")}
+          <EvidenceWorkspaceView
+            token={token}
+            initialCaseId={selectedCaseId}
+            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+            onOpenCases={() => handleNavigate("io-cases")}
           />
         );
       case "io-ai-assistant":

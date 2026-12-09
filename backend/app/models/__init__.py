@@ -8,21 +8,47 @@ from app.models.case_memory import (
     ConversationRole,
     IndicatorType,
 )
-from app.models.evidence import EvidenceCategory, EvidenceFile, EvidenceProcessingStatus
+from app.models.evidence import (
+    EvidenceCategory,
+    EvidenceFile,
+    EvidenceProcessingStatus,
+    IntegrityStatus,
+)
+from app.models.evidence_records import (
+    BankTransaction,
+    CAFRecord,
+    CDRRecord,
+    DocumentExtract,
+    EvidenceProcessingJob,
+    EvidenceRejectedRow,
+    IPDRRecord,
+    ProcessingJobStatus,
+    ProcessingJobType,
+)
 from app.models.user import User, UserSession
 
 __all__ = [
     "AuditLog",
+    "BankTransaction",
+    "CAFRecord",
+    "CDRRecord",
     "Case",
     "CaseActivity",
     "CaseConversationMessage",
     "CaseIndicator",
     "CaseStatus",
     "ConversationRole",
+    "DocumentExtract",
     "EvidenceCategory",
     "EvidenceFile",
+    "EvidenceProcessingJob",
     "EvidenceProcessingStatus",
+    "EvidenceRejectedRow",
+    "IPDRRecord",
     "IndicatorType",
+    "IntegrityStatus",
+    "ProcessingJobStatus",
+    "ProcessingJobType",
     "SystemSetting",
     "User",
     "UserSession",

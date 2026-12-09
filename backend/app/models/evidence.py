@@ -6,10 +6,10 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db.base import Base, utcnow
+from app.db.base import Base, JSONBCompat, utcnow
 
 
 class EvidenceCategory(StrEnum):
@@ -38,6 +38,15 @@ class EvidenceProcessingStatus(StrEnum):
     UNSUPPORTED = "unsupported"
 
 
+class IntegrityStatus(StrEnum):
+    """SHA-256 verification status for immutable original evidence."""
+
+    VERIFIED = "verified"
+    MISMATCH = "mismatch"
+    UNVERIFIED = "unverified"
+    MISSING = "missing"
+
+
 class EvidenceFile(Base):
     """Metadata and SHA-256 integrity record for an immutable original evidence file."""
 
@@ -58,6 +67,11 @@ class EvidenceFile(Base):
     file_extension: Mapped[str] = mapped_column(String(32), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    integrity_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default=IntegrityStatus.VERIFIED.value,
+    )
     detected_category: Mapped[str] = mapped_column(
         String(32),
         nullable=False,
@@ -71,6 +85,16 @@ class EvidenceFile(Base):
         index=True,
     )
     is_selected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    detected_header_row: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    total_rows_read: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    parsed_rows_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    rejected_rows_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    warning_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    warnings_json: Mapped[list | None] = mapped_column(JSONBCompat, nullable=True)
+    parser_metadata_json: Mapped[dict | None] = mapped_column(JSONBCompat, nullable=True)
+    ocr_recommended: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    ocr_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_parsed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
