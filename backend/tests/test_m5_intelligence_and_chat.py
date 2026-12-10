@@ -415,8 +415,10 @@ def test_local_llama_gguf_sha256_and_audit_logging(tmp_path: Path, monkeypatch) 
         io1_tok = _login(client, "io1_m5", "IoOneM5#2026!")
         case_a = _seed_case_with_evidence(client, io1_tok, tmp_path / "ev_llama", "CR-2026-LLM")
 
+        import struct
+
         gguf_path = tmp_path / "models" / "qwen2.5-7b-instruct-q4_k_m.gguf"
-        gguf_bytes = b"GGUF_SYNTHETIC_TEST_WEIGHTS"
+        gguf_bytes = struct.pack("<4sIQQ", b"GGUF", 3, 0, 0) + b"SYNTHETIC_TEST_WEIGHTS"
         gguf_path.write_bytes(gguf_bytes)
         expected_sha = hashlib.sha256(gguf_bytes).hexdigest()
 

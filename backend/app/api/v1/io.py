@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.local_llm import inspect_local_model_status, resolve_effective_model_settings
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
 from app.core.rbac import Permission
@@ -109,8 +110,13 @@ def get_io_command_centre(
     ).scalars().all()
 
     _, db_status = check_database_connection(settings.database_url)
-    model_path = settings.local_models_dir / settings.active_model_filename
-    model_status = "available" if model_path.is_file() else "not_installed"
+    effective_cfg = resolve_effective_model_settings(db, settings)
+    local_ms = inspect_local_model_status(effective_cfg, include_discovered=False)
+    model_status = (
+        "available"
+        if (local_ms.model_file_present and local_ms.active_model_valid_gguf and local_ms.hash_verified)
+        else "not_installed"
+    )
 
     return IOCommandCentreResponse(
         active_investigations_count=active_cases,
@@ -154,10 +160,10 @@ def get_io_command_centre(
             for act in recent_activities_rows
         ],
         system_readiness=SystemReadiness(
-            offline_mode=settings.local_ai_offline_only,
+            offline_mode=effective_cfg.local_ai_offline_only,
             database_status=db_status,  # type: ignore[arg-type]
             model_status=model_status,
-            active_model_filename=settings.active_model_filename,
+            active_model_filename=effective_cfg.active_model_filename,
             inactivity_timeout_minutes=settings.session_inactivity_timeout_minutes,
         ),
     )

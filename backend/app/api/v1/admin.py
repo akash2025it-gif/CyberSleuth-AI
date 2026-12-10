@@ -4,10 +4,21 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from pathlib import Path
+import re
+
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.local_llm import (
+    clear_loaded_model_cache,
+    discover_local_models,
+    inspect_local_model_status,
+    inspect_model_artifact,
+    resolve_effective_model_settings,
+    resolve_safe_model_path,
+)
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
 from app.core.rbac import Permission, UserRole
@@ -22,7 +33,11 @@ from app.schemas.dashboard import (
     AuditLogEntryRow,
     SystemReadiness,
 )
-from app.services.audit_service import count_audit_logs
+from app.schemas.intelligence import (
+    LocalModelManagementResponse,
+    LocalModelSelectionRequest,
+)
+from app.services.audit_service import append_audit_log, count_audit_logs
 from app.services.auth_service import create_user_account, set_user_active_status
 
 router = APIRouter(prefix="/admin", tags=["administrator"])
@@ -89,8 +104,13 @@ def get_admin_dashboard(
     ).scalars().all()
 
     _, db_status = check_database_connection(settings.database_url)
-    model_path = settings.local_models_dir / settings.active_model_filename
-    model_status = "available" if model_path.is_file() else "not_installed"
+    effective_cfg = resolve_effective_model_settings(db, settings)
+    local_ms = inspect_local_model_status(effective_cfg, include_discovered=False)
+    model_status = (
+        "available"
+        if (local_ms.model_file_present and local_ms.active_model_valid_gguf and local_ms.hash_verified)
+        else "not_installed"
+    )
 
     return AdminDashboardResponse(
         total_users_count=total_users,
@@ -116,10 +136,10 @@ def get_admin_dashboard(
             for entry in recent_logs
         ],
         system_readiness=SystemReadiness(
-            offline_mode=settings.local_ai_offline_only,
+            offline_mode=effective_cfg.local_ai_offline_only,
             database_status=db_status,  # type: ignore[arg-type]
             model_status=model_status,
-            active_model_filename=settings.active_model_filename,
+            active_model_filename=effective_cfg.active_model_filename,
             inactivity_timeout_minutes=settings.session_inactivity_timeout_minutes,
         ),
     )
@@ -210,3 +230,143 @@ def list_audit_logs(
         )
         for entry in entries
     ]
+
+
+@router.get("/models", response_model=LocalModelManagementResponse)
+def list_local_models(
+    _auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.MODEL_MANAGE)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> LocalModelManagementResponse:
+    """Discover local GGUF model files, validate headers/hashes, and report runtime readiness."""
+    effective_cfg = resolve_effective_model_settings(db, settings)
+    status_info = inspect_local_model_status(effective_cfg, include_discovered=True)
+    return LocalModelManagementResponse(status=status_info, models=status_info.discovered_models)
+
+
+@router.post("/models/select", response_model=LocalModelManagementResponse)
+def select_active_local_model(
+    payload: LocalModelSelectionRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.MODEL_MANAGE)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> LocalModelManagementResponse:
+    """Validate and activate a locally stored GGUF model with optional SHA-256 verification."""
+    actor, _ = auth_ctx
+    models_dir = Path(settings.local_models_dir)
+    safe_path, path_err = resolve_safe_model_path(models_dir, payload.filename)
+    if safe_path is None or path_err:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=path_err or "Invalid local GGUF model filename.",
+        )
+    if not safe_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Local GGUF model '{safe_path.name}' not found in '{models_dir}'.",
+        )
+
+    expected_sha = (payload.expected_sha256 or "").strip().lower()
+    if expected_sha and not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="expected_sha256 must be a valid 64-character hexadecimal SHA-256 digest.",
+        )
+    artifact = inspect_model_artifact(
+        safe_path,
+        active_filename=safe_path.name,
+        expected_sha256=expected_sha,
+        fallback_license=settings.active_model_license,
+    )
+    if not artifact.is_valid_gguf:
+        append_audit_log(
+            db,
+            actor_id=actor.id,
+            actor_username=actor.username,
+            actor_role=actor.role,
+            action="ADMIN_MODEL_ACTIVATION_REJECTED",
+            resource_type="local_model",
+            resource_id=safe_path.name,
+            outcome="denied",
+            details={"reason": artifact.validation_error or "invalid_gguf"},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=artifact.validation_error or "Invalid GGUF binary header.",
+        )
+    if not artifact.hash_verified:
+        append_audit_log(
+            db,
+            actor_id=actor.id,
+            actor_username=actor.username,
+            actor_role=actor.role,
+            action="ADMIN_MODEL_ACTIVATION_REJECTED",
+            resource_type="local_model",
+            resource_id=safe_path.name,
+            outcome="denied",
+            details={
+                "reason": "sha256_mismatch",
+                "actual_sha256": artifact.sha256,
+                "expected_sha256": expected_sha,
+            },
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=artifact.validation_error or "Model SHA-256 verification failed.",
+        )
+
+    for key, val_json, desc in (
+        (
+            "active_model_filename",
+            {"filename": safe_path.name, "license_name": artifact.license_name},
+            "Administrator-verified active offline GGUF model",
+        ),
+        (
+            "expected_model_sha256",
+            {"sha256": expected_sha},
+            "Optional pinned SHA-256 checksum for active offline GGUF model",
+        ),
+    ):
+        row = db.get(SystemSetting, key)
+        if row is None:
+            db.add(
+                SystemSetting(
+                    key=key,
+                    value_json=val_json,
+                    description=desc,
+                    updated_by_id=actor.id,
+                )
+            )
+        else:
+            row.value_json = val_json
+            row.description = desc
+            row.updated_by_id = actor.id
+
+    clear_loaded_model_cache()
+    append_audit_log(
+        db,
+        actor_id=actor.id,
+        actor_username=actor.username,
+        actor_role=actor.role,
+        action="ADMIN_MODEL_ACTIVATED",
+        resource_type="local_model",
+        resource_id=safe_path.name,
+        outcome="success",
+        details={
+            "sha256": artifact.sha256,
+            "license": artifact.license_name,
+            "gguf_version": artifact.gguf_version,
+            "architecture": artifact.architecture,
+        },
+    )
+    db.commit()
+
+    effective_cfg = resolve_effective_model_settings(db, settings)
+    status_info = inspect_local_model_status(effective_cfg, include_discovered=True)
+    return LocalModelManagementResponse(status=status_info, models=status_info.discovered_models)

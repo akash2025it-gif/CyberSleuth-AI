@@ -12,7 +12,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.context_compaction_service import build_rolling_conversation_context
-from app.ai.local_llm import inspect_local_model_status, synthesize_with_local_llama
+from app.ai.local_llm import (
+    inspect_local_model_status,
+    resolve_effective_model_settings,
+    synthesize_with_local_llama,
+)
 from app.ai.retrieval import (
     cite_bank,
     cite_cdr,
@@ -110,7 +114,7 @@ def ask_investigation_chat(
     settings: Settings | None = None,
 ) -> InvestigationChatResponse:
     """Process a grounded, case-isolated bilingual investigation question and persist conversation history."""
-    cfg = settings or get_settings()
+    cfg = resolve_effective_model_settings(db, settings or get_settings())
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
     clean_question = question.strip()
     if not clean_question:
@@ -120,7 +124,7 @@ def ask_investigation_chat(
         )
 
     lang = _detect_language(clean_question, language)
-    model_status = inspect_local_model_status(cfg)
+    model_status = inspect_local_model_status(cfg, include_discovered=False)
 
     if require_llm_narrative and not model_status.llm_available:
         raise HTTPException(
@@ -547,14 +551,30 @@ def ask_investigation_chat(
             "தேர்ந்தெடுக்கப்பட்ட வழக்கில் இதற்கான சான்று பதிவுகள் எதுவும் கிடைக்கவில்லை.",
         )
 
-    # Optional local llama.cpp synthesis strictly grounded on the sanitized context if GGUF + runtime are available
-    evidence_ctx_blob = "\n".join(f"[{c.raw_reference}] {c.excerpt}" for c in citations[:12])
+    # Optional local llama.cpp synthesis strictly grounded on sanitized case citations & rolling context.
+    # Never invoke narrative synthesis on unsupported/uncited queries so ungrounded claims are refused.
+    evidence_ctx_blob = (
+        "\n".join(f"[{c.raw_reference}] ({c.filename}) {c.excerpt}" for c in citations[:12])
+        if (citations and not unsupported)
+        else ""
+    )
+    conv_ctx_parts: list[str] = []
+    if pre_rolling.summary_record is not None:
+        conv_ctx_parts.append(pre_rolling.summary_record.summary_text)
+    for pm in pre_rolling.retained_messages[-4:]:
+        san_msg = sanitize_untrusted_evidence_text(pm.content, max_len=240)
+        if san_msg.cleaned_text:
+            conv_ctx_parts.append(f"{pm.role}: {san_msg.cleaned_text}")
+    conv_ctx_blob = "\n".join(conv_ctx_parts)
+
     llm_text, llm_meta = synthesize_with_local_llama(
         prompt=clean_question,
         evidence_context=evidence_ctx_blob,
+        language=lang,
+        conversation_context=conv_ctx_blob,
         settings=cfg,
     )
-    if llm_text and citations:
+    if llm_text and citations and not unsupported:
         answer = f"{llm_text}\n\n{answer}"
 
     asst_msg = add_case_conversation_message(

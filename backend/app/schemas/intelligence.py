@@ -171,6 +171,21 @@ class InvestigationGuidanceResponse(BaseModel):
     suggested_questions: list[dict[str, str]] = Field(default_factory=list)
 
 
+class LocalModelArtifactItem(BaseModel):
+    filename: str
+    file_size_bytes: int
+    sha256: str
+    is_valid_gguf: bool
+    gguf_version: int | None = None
+    architecture: str | None = None
+    declared_name: str | None = None
+    license_name: str
+    context_length: int | None = None
+    is_active: bool = False
+    hash_verified: bool = True
+    validation_error: str | None = None
+
+
 class LocalModelStatusResponse(BaseModel):
     offline_only: bool
     local_ai_backend: str
@@ -180,6 +195,27 @@ class LocalModelStatusResponse(BaseModel):
     llm_available: bool
     model_sha256: str | None = None
     status_message: str
+    active_model_valid_gguf: bool = False
+    active_model_license: str | None = None
+    active_model_architecture: str | None = None
+    active_model_size_bytes: int | None = None
+    gguf_version: int | None = None
+    hash_verified: bool = True
+    context_tokens: int = 4096
+    max_generation_tokens: int = 512
+    temperature: float = 0.1
+    validation_error: str | None = None
+    discovered_models: list[LocalModelArtifactItem] = Field(default_factory=list)
+
+
+class LocalModelSelectionRequest(BaseModel):
+    filename: str = Field(..., min_length=6, max_length=255)
+    expected_sha256: str | None = Field(default=None, max_length=64)
+
+
+class LocalModelManagementResponse(BaseModel):
+    status: LocalModelStatusResponse
+    models: list[LocalModelArtifactItem] = Field(default_factory=list)
 
 
 class InvestigationChatRequest(BaseModel):

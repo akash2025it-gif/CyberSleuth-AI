@@ -50,8 +50,16 @@ class Settings(BaseSettings):
     local_ai_backend: str = "llama_cpp"
     local_models_dir: Path = Path("./models")
     active_model_filename: str = "qwen2.5-7b-instruct-q4_k_m.gguf"
-    local_ai_context_tokens: int = 4096
-    local_ai_threads: int = 4
+    active_model_license: str = "Apache-2.0"
+    expected_model_sha256: str = Field(
+        default="",
+        description="Optional pinned SHA-256 hex digest for the active GGUF file",
+    )
+    local_ai_context_tokens: int = Field(default=4096, ge=512, le=32768)
+    local_ai_max_tokens: int = Field(default=512, ge=64, le=4096)
+    local_ai_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
+    local_ai_threads: int = Field(default=4, ge=1, le=64)
+    local_ai_gpu_layers: int = Field(default=0, ge=0, le=256)
     local_ai_offline_only: bool = True
 
     # Long conversation context management (M6B)

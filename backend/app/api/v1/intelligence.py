@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.ai.chat_service import ask_investigation_chat
-from app.ai.local_llm import inspect_local_model_status
+from app.ai.local_llm import inspect_local_model_status, resolve_effective_model_settings
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
 from app.core.rbac import Permission
@@ -144,7 +144,8 @@ def get_local_model_status(
 
     officer, _ = auth_ctx
     _get_isolated_case(db, case_id=case_id, officer=officer)
-    return inspect_local_model_status(settings)
+    effective_cfg = resolve_effective_model_settings(db, settings)
+    return inspect_local_model_status(effective_cfg)
 
 
 @router.post("/chat", response_model=InvestigationChatResponse)
