@@ -170,6 +170,14 @@ class CaseIndicatorItem(BaseModel):
     created_at: datetime
 
 
+class CrossCaseSourceRefItem(BaseModel):
+    """Source record provenance within one case for grouped cross-case matches."""
+
+    source_type: str
+    source_reference: str
+    evidence_filename: str | None = None
+
+
 class CrossCaseMatchItem(BaseModel):
     """Verifiable cross-case match across an officer's authorized cases."""
 
@@ -177,11 +185,15 @@ class CrossCaseMatchItem(BaseModel):
     normalized_value: str
     current_case_source_type: str
     current_case_source_reference: str
+    current_evidence_filename: str | None = None
     matched_case_id: uuid.UUID
     matched_crime_number: str
     matched_case_title: str
     matched_source_type: str
     matched_source_reference: str
+    matched_evidence_filename: str | None = None
+    current_case_sources: list[CrossCaseSourceRefItem] = []
+    matched_case_sources: list[CrossCaseSourceRefItem] = []
     ambiguity_warning: str | None = None
 
 

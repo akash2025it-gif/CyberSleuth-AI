@@ -201,3 +201,37 @@ export interface InvestigationChatResponse {
   model_status: LocalModelStatusResponse;
   model_metadata: Record<string, unknown>;
 }
+
+export type TimelineEvidenceType = "cdr" | "ipdr" | "bank";
+
+export interface TimelineEventItem {
+  event_id: string;
+  evidence_type: TimelineEvidenceType;
+  case_id: string;
+  crime_number: string;
+  evidence_file_id: string;
+  filename: string;
+  raw_reference: string;
+  sha256_prefix?: string | null;
+  event_timestamp: string | null;
+  timestamp_raw: string | null;
+  timestamp_status: "valid" | "missing_or_unparsed";
+  title: string;
+  summary: string;
+  primary_identifier?: string | null;
+  secondary_identifier?: string | null;
+  details: Record<string, unknown>;
+}
+
+export interface EvidenceTimelineResponse {
+  case_id: string;
+  crime_number: string;
+  active_source_filters: TimelineEvidenceType[];
+  sort_order: "asc" | "desc";
+  total_dated_events: number;
+  total_undated_events: number;
+  total_events: number;
+  missing_timestamp_notice: string | null;
+  events: TimelineEventItem[];
+  undated_events: TimelineEventItem[];
+}

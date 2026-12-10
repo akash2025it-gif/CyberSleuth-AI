@@ -5,6 +5,8 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -17,8 +19,10 @@ from app.db.session import get_db
 from app.intelligence.analysis_service import compute_case_intelligence_overview
 from app.intelligence.graph_service import build_case_relationship_graph
 from app.intelligence.guidance_service import generate_investigation_guidance
+from app.intelligence.timeline_service import build_unified_evidence_timeline
 from app.models.user import User, UserSession
 from app.schemas.intelligence import (
+    EvidenceTimelineResponse,
     IntelligenceOverviewResponse,
     InvestigationChatRequest,
     InvestigationChatResponse,
@@ -95,6 +99,36 @@ def get_investigation_guidance(
 ) -> InvestigationGuidanceResponse:
     officer, _ = auth_ctx
     return generate_investigation_guidance(db, case_id=case_id, officer=officer)
+
+
+@router.get("/timeline", response_model=EvidenceTimelineResponse)
+def get_unified_evidence_timeline(
+    case_id: uuid.UUID,
+    source_types: str | None = None,
+    include_undated: bool = True,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    sort_order: Literal["asc", "desc"] = Query(default="asc"),
+    limit: int = Query(default=250, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> EvidenceTimelineResponse:
+    officer, _ = auth_ctx
+    return build_unified_evidence_timeline(
+        db,
+        case_id=case_id,
+        officer=officer,
+        source_types=source_types,
+        include_undated=include_undated,
+        start_date=start_date,
+        end_date=end_date,
+        sort_order=sort_order,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/model-status", response_model=LocalModelStatusResponse)

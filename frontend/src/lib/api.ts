@@ -29,6 +29,7 @@ import type {
   ProcessingJobResponse,
 } from "../types/evidence";
 import type {
+  EvidenceTimelineResponse,
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
@@ -652,6 +653,41 @@ export function sendInvestigationChatApi(
       method: "POST",
       token,
       body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function fetchEvidenceTimelineApi(
+  token: string,
+  caseId: string,
+  params?: {
+    sourceTypes?: string[];
+    includeUndated?: boolean;
+    startDate?: string;
+    endDate?: string;
+    sortOrder?: "asc" | "desc";
+    limit?: number;
+    offset?: number;
+  },
+): Promise<EvidenceTimelineResponse> {
+  const qs = new URLSearchParams();
+  if (params?.sourceTypes && params.sourceTypes.length > 0) {
+    qs.set("source_types", params.sourceTypes.join(","));
+  }
+  if (params?.includeUndated !== undefined) {
+    qs.set("include_undated", String(params.includeUndated));
+  }
+  if (params?.startDate) qs.set("start_date", params.startDate);
+  if (params?.endDate) qs.set("end_date", params.endDate);
+  if (params?.sortOrder) qs.set("sort_order", params.sortOrder);
+  if (params?.limit) qs.set("limit", String(params.limit));
+  if (params?.offset !== undefined) qs.set("offset", String(params.offset));
+  const query = qs.toString();
+  return requestJson<EvidenceTimelineResponse>(
+    `/api/v1/cases/${caseId}/intelligence/timeline${query ? `?${query}` : ""}`,
+    {
+      method: "GET",
+      token,
     },
   );
 }

@@ -544,9 +544,16 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                     Cross-Case Common Data
                   </h3>
                 </div>
-                <Badge tone="ivory" mono>
-                  {crossMatches?.matches.length ?? 0} MATCHES
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  {crossMatches?.parsed_evidence_available && (
+                    <Badge tone="accent" mono>
+                      PARSED RECORDS INDEXED
+                    </Badge>
+                  )}
+                  <Badge tone="ivory" mono>
+                    {crossMatches?.matches.length ?? 0} MATCHES
+                  </Badge>
+                </div>
               </div>
               <p className="text-[11px] text-obsidian/70 leading-relaxed">
                 {crossMatches?.coverage_note ??
@@ -610,31 +617,64 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                     other assigned cases.
                   </p>
                 ) : (
-                  crossMatches.matches.map((m, idx) => (
-                    <div
-                      key={`${m.matched_case_id}-${m.indicator_type}-${idx}`}
-                      className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
-                    >
-                      <div className="flex items-center justify-between font-mono text-[11px]">
-                        <span className="font-semibold text-crimson">
-                          {m.indicator_type.toUpperCase()}: {m.normalized_value}
-                        </span>
-                        <span className="text-obsidian font-semibold">
-                          &rarr; {m.matched_crime_number}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-obsidian/70">
-                        Source: {m.current_case_source_reference} &harr;{" "}
-                        {m.matched_source_reference}
-                      </p>
-                      {m.ambiguity_warning && (
-                        <p className="text-[11px] text-crimson flex items-start gap-1">
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                          <span>{m.ambiguity_warning}</span>
+                  crossMatches.matches.map((m, idx) => {
+                    const curSources =
+                      m.current_case_sources && m.current_case_sources.length > 0
+                        ? m.current_case_sources
+                        : [
+                            {
+                              source_type: m.current_case_source_type,
+                              source_reference: m.current_case_source_reference,
+                              evidence_filename: m.current_evidence_filename,
+                            },
+                          ];
+                    const matchSources =
+                      m.matched_case_sources && m.matched_case_sources.length > 0
+                        ? m.matched_case_sources
+                        : [
+                            {
+                              source_type: m.matched_source_type,
+                              source_reference: m.matched_source_reference,
+                              evidence_filename: m.matched_evidence_filename,
+                            },
+                          ];
+                    const fmtSrc = (s: {
+                      source_type: string;
+                      source_reference: string;
+                      evidence_filename?: string | null;
+                    }) =>
+                      `[${s.source_type.toUpperCase()}] ${s.source_reference}${
+                        s.evidence_filename && !s.source_reference.startsWith(s.evidence_filename)
+                          ? ` (${s.evidence_filename})`
+                          : ""
+                      }`;
+
+                    return (
+                      <div
+                        key={`${m.matched_case_id}-${m.indicator_type}-${idx}`}
+                        className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                          <span className="font-semibold text-crimson">
+                            {m.indicator_type.toUpperCase()}: {m.normalized_value}
+                          </span>
+                          <span className="text-obsidian font-semibold">
+                            &rarr; {m.matched_crime_number} ({m.matched_case_title})
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-mono text-obsidian/70">
+                          {curSources.map(fmtSrc).join(" + ")} &harr;{" "}
+                          {matchSources.map(fmtSrc).join(" + ")}
                         </p>
-                      )}
-                    </div>
-                  ))
+                        {m.ambiguity_warning && (
+                          <p className="text-[11px] text-crimson flex items-start gap-1">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                            <span>{m.ambiguity_warning}</span>
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             </div>

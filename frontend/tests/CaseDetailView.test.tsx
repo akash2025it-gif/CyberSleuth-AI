@@ -138,4 +138,110 @@ describe("Milestone 3 CaseDetailView Integration", () => {
       expect(String(patchCall?.[1]?.body)).toContain("2026-11-30");
     });
   });
+
+  it("renders parsed cross-case matches with source files, raw references, and ambiguity warnings", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      const url = String(input);
+      const method = init?.method ?? "GET";
+
+      if (url.endsWith("/cases/case-1047") && method === "GET") {
+        return Promise.resolve(jsonResponse(SAMPLE_DETAIL));
+      }
+      if (url.endsWith("/cases/case-1047/memory") && method === "GET") {
+        return Promise.resolve(
+          jsonResponse({
+            case_id: "case-1047",
+            crime_number: "FIR-2026-1047",
+            evidence_folder_path: null,
+            isolated_scope_key: "case:case-1047",
+            activity_count: 1,
+            message_count: 0,
+            messages: [],
+          }),
+        );
+      }
+      if (url.endsWith("/cases/case-1047/indicators") && method === "GET") {
+        return Promise.resolve(jsonResponse([]));
+      }
+      if (url.endsWith("/cases/case-1047/cross-case-matches") && method === "GET") {
+        return Promise.resolve(
+          jsonResponse({
+            case_id: "case-1047",
+            crime_number: "FIR-2026-1047",
+            parsed_evidence_available: true,
+            coverage_note:
+              "Evaluates parsed CDR, IPDR, CAF, and bank transaction records alongside registered case indicators.",
+            matches: [
+              {
+                indicator_type: "phone",
+                normalized_value: "9876543210",
+                current_case_source_type: "cdr",
+                current_case_source_reference: "caseA_cdr.csv:row:2",
+                current_evidence_filename: "caseA_cdr.csv",
+                matched_case_id: "case-2048",
+                matched_crime_number: "FIR-2026-2048",
+                matched_case_title: "Telegram Investment Scam",
+                matched_source_type: "caf",
+                matched_source_reference: "caseB_caf.csv:row:1",
+                matched_evidence_filename: "caseB_caf.csv",
+                current_case_sources: [
+                  {
+                    source_type: "cdr",
+                    source_reference: "caseA_cdr.csv:row:2",
+                    evidence_filename: "caseA_cdr.csv",
+                  },
+                  {
+                    source_type: "caf",
+                    source_reference: "caseA_caf_extra.csv:row:3",
+                    evidence_filename: "caseA_caf_extra.csv",
+                  },
+                ],
+                matched_case_sources: [
+                  {
+                    source_type: "caf",
+                    source_reference: "caseB_caf.csv:row:1",
+                    evidence_filename: "caseB_caf.csv",
+                  },
+                ],
+                ambiguity_warning: null,
+              },
+              {
+                indicator_type: "name",
+                normalized_value: "arjun verma",
+                current_case_source_type: "caf",
+                current_case_source_reference: "caseA_caf.csv:row:2",
+                current_evidence_filename: "caseA_caf.csv",
+                matched_case_id: "case-2048",
+                matched_crime_number: "FIR-2026-2048",
+                matched_case_title: "Telegram Investment Scam",
+                matched_source_type: "bank",
+                matched_source_reference: "caseB_bank.xlsx:Stmt:row:8",
+                matched_evidence_filename: "caseB_bank.xlsx",
+                ambiguity_warning:
+                  "Ambiguity warning: Name match alone is non-unique; corroborate with CAF or verified ID records.",
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}, 404));
+    });
+
+    render(
+      <CaseDetailView
+        token="tok-io"
+        caseId="case-1047"
+        onBackToCases={vi.fn()}
+        onAssignFolder={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
+    expect(await screen.findByText("PARSED RECORDS INDEXED")).toBeInTheDocument();
+    expect(screen.getByText(/PHONE: 9876543210/i)).toBeInTheDocument();
+    expect(screen.getByText(/caseA_cdr.csv:row:2/i)).toBeInTheDocument();
+    expect(screen.getByText(/caseA_caf_extra.csv:row:3/i)).toBeInTheDocument();
+    expect(screen.getByText(/caseB_caf.csv:row:1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ambiguity warning: Name match alone is non-unique/i)).toBeInTheDocument();
+  });
 });

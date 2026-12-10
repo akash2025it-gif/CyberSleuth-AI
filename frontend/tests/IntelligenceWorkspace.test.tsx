@@ -215,6 +215,74 @@ describe("Milestone 5 IntelligenceWorkspaceView", () => {
           { status: 200 },
         );
       }
+      if (url.includes("/intelligence/timeline")) {
+        return new Response(
+          JSON.stringify({
+            case_id: "case-m5",
+            crime_number: "FIR-2026-501",
+            active_source_filters: ["cdr", "ipdr", "bank"],
+            sort_order: "asc",
+            total_dated_events: 2,
+            total_undated_events: 1,
+            total_events: 3,
+            missing_timestamp_notice:
+              "1 evidence record(s) lack a valid parsed timestamp and are separated below with their original raw timestamp field preserved. Timestamps are never fabricated.",
+            events: [
+              {
+                event_id: "cdr:r1",
+                evidence_type: "cdr",
+                case_id: "case-m5",
+                crime_number: "FIR-2026-501",
+                evidence_file_id: "ev-1",
+                filename: "cdr.csv",
+                raw_reference: "cdr.csv:row:3",
+                sha256_prefix: "abcdef123456",
+                event_timestamp: "2026-12-01T22:10:00Z",
+                timestamp_raw: "2026-12-01 22:10:00",
+                timestamp_status: "valid",
+                title: "OUTGOING: 9876543210 -> 9123456789",
+                summary: "Duration 95s | IMEI 356789012345678",
+                details: {},
+              },
+              {
+                event_id: "bank:b1",
+                evidence_type: "bank",
+                case_id: "case-m5",
+                crime_number: "FIR-2026-501",
+                evidence_file_id: "ev-2",
+                filename: "bank.csv",
+                raw_reference: "bank.csv:row:4",
+                sha256_prefix: "112233445566",
+                event_timestamp: "2026-12-01T22:20:00Z",
+                timestamp_raw: "2026-12-01 22:20:00",
+                timestamp_status: "valid",
+                title: "Bank UPI: DR INR 25000.00 (SBIN0001234)",
+                summary: "Counterparty: Mule Receiver",
+                details: {},
+              },
+            ],
+            undated_events: [
+              {
+                event_id: "ipdr:u1",
+                evidence_type: "ipdr",
+                case_id: "case-m5",
+                crime_number: "FIR-2026-501",
+                evidence_file_id: "ev-3",
+                filename: "ipdr.csv",
+                raw_reference: "ipdr.csv:row:9",
+                sha256_prefix: "998877665544",
+                event_timestamp: null,
+                timestamp_raw: "INVALID_DATE",
+                timestamp_status: "missing_or_unparsed",
+                title: "IP Session (TCP): 10.0.0.5 -> 198.51.100.1",
+                summary: "Public IP 203.0.113.45",
+                details: {},
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
       if (url.includes("/intelligence/guidance")) {
         return new Response(
           JSON.stringify({
@@ -338,6 +406,18 @@ describe("Milestone 5 IntelligenceWorkspaceView", () => {
     expect(await screen.findByText("9123456789")).toBeInTheDocument();
     expect(screen.getByText(/Multi-SIM\/shared device alert/i)).toBeInTheDocument();
     expect(screen.getByText("DETERMINISTIC RETRIEVAL ONLY")).toBeInTheDocument();
+
+    // Switch to Evidence Timeline tab (FR-8) & verify dated + undated traceability
+    fireEvent.click(screen.getByRole("button", { name: /Evidence Timeline/i }));
+    expect(
+      await screen.findByText(/OUTGOING: 9876543210 -> 9123456789/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Bank UPI: DR INR 25000.00/i)).toBeInTheDocument();
+    expect(screen.getByText(/Source: bank.csv:row:4/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Undated \/ Unparsed Timestamp Records \(1\)/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Source: ipdr.csv:row:9/i)).toBeInTheDocument();
 
     // Switch to Relationship Graph & click a node
     fireEvent.click(screen.getByRole("button", { name: /Relationship Graph/i }));

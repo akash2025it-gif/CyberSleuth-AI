@@ -203,3 +203,38 @@ class InvestigationChatResponse(BaseModel):
     prompt_injection_blocked: bool = False
     model_status: LocalModelStatusResponse
     model_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
+TimelineEvidenceType = Literal["cdr", "ipdr", "bank"]
+
+
+class TimelineEventItem(BaseModel):
+    event_id: str
+    evidence_type: TimelineEvidenceType
+    case_id: uuid.UUID
+    crime_number: str
+    evidence_file_id: uuid.UUID
+    filename: str
+    raw_reference: str
+    sha256_prefix: str | None = None
+    event_timestamp: datetime | None = None
+    timestamp_raw: str | None = None
+    timestamp_status: Literal["valid", "missing_or_unparsed"]
+    title: str
+    summary: str
+    primary_identifier: str | None = None
+    secondary_identifier: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class EvidenceTimelineResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    active_source_filters: list[TimelineEvidenceType] = Field(default_factory=list)
+    sort_order: Literal["asc", "desc"] = "asc"
+    total_dated_events: int = 0
+    total_undated_events: int = 0
+    total_events: int = 0
+    missing_timestamp_notice: str | None = None
+    events: list[TimelineEventItem] = Field(default_factory=list)
+    undated_events: list[TimelineEventItem] = Field(default_factory=list)

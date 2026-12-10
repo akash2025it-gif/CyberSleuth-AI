@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   Briefcase,
+  Clock,
   Compass,
   Cpu,
   GitFork,
@@ -16,6 +17,7 @@ import { AlertBanner, Badge, Button, EmptyState } from "../ui";
 import {
   fetchCaseMemory,
   fetchCases,
+  fetchEvidenceTimelineApi,
   fetchIntelligenceOverviewApi,
   fetchInvestigationGuidanceApi,
   fetchLocalModelStatusApi,
@@ -27,12 +29,14 @@ import type {
   CaseListItem,
 } from "../../types/auth";
 import type {
+  EvidenceTimelineResponse,
   GraphNodeType,
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
   LocalModelStatusResponse,
   RelationshipGraphResponse,
+  TimelineEvidenceType,
 } from "../../types/intelligence";
 import { RelationshipGraphPanel } from "./RelationshipGraphPanel";
 
@@ -42,7 +46,7 @@ interface IntelligenceWorkspaceViewProps {
   onOpenCases: () => void;
 }
 
-type IntelligenceTab = "analysis" | "graph" | "chat" | "guidance";
+type IntelligenceTab = "analysis" | "timeline" | "graph" | "chat" | "guidance";
 
 export const IntelligenceWorkspaceView: React.FC<
   IntelligenceWorkspaceViewProps
@@ -72,6 +76,13 @@ export const IntelligenceWorkspaceView: React.FC<
   const [classificationFilter, setClassificationFilter] = useState<string>("all");
   const [minWeight, setMinWeight] = useState<number>(1);
   const [graphSearch, setGraphSearch] = useState<string>("");
+
+  // Unified Chronological Evidence Timeline (FR-8)
+  const [timeline, setTimeline] = useState<EvidenceTimelineResponse | null>(null);
+  const [isLoadingTimeline, setIsLoadingTimeline] = useState(false);
+  const [timelineSources, setTimelineSources] = useState<TimelineEvidenceType[]>([]);
+  const [timelineSort, setTimelineSort] = useState<"asc" | "desc">("asc");
+  const [showUndatedTimeline, setShowUndatedTimeline] = useState<boolean>(true);
 
   // Guidance (FR-9)
   const [guidance, setGuidance] =
@@ -171,6 +182,30 @@ export const IntelligenceWorkspaceView: React.FC<
     [classificationFilter, graphSearch, minWeight, selectedNodeTypes, token],
   );
 
+  const loadTimeline = useCallback(
+    async (cid: string) => {
+      if (!cid) return;
+      setIsLoadingTimeline(true);
+      try {
+        const tlRes = await fetchEvidenceTimelineApi(token, cid, {
+          sourceTypes: timelineSources.length > 0 ? timelineSources : undefined,
+          includeUndated: showUndatedTimeline,
+          sortOrder: timelineSort,
+        });
+        setTimeline(tlRes);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load unified evidence timeline.",
+        );
+      } finally {
+        setIsLoadingTimeline(false);
+      }
+    },
+    [showUndatedTimeline, timelineSort, timelineSources, token],
+  );
+
   useEffect(() => {
     void loadCases();
   }, [loadCases]);
@@ -181,11 +216,18 @@ export const IntelligenceWorkspaceView: React.FC<
     setChatError(null);
     void loadCaseIntelligence(selectedCaseId);
     void loadGraph(selectedCaseId);
-  }, [loadCaseIntelligence, loadGraph, selectedCaseId]);
+    void loadTimeline(selectedCaseId);
+  }, [loadCaseIntelligence, loadGraph, loadTimeline, selectedCaseId]);
 
   const handleToggleNodeType = (t: GraphNodeType) => {
     setSelectedNodeTypes((prev) =>
       prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t],
+    );
+  };
+
+  const handleToggleTimelineSource = (src: TimelineEvidenceType) => {
+    setTimelineSources((prev) =>
+      prev.includes(src) ? prev.filter((item) => item !== src) : [...prev, src],
     );
   };
 
@@ -300,6 +342,7 @@ export const IntelligenceWorkspaceView: React.FC<
               {(
                 [
                   ["analysis", "Intelligence Analysis", TrendingUp],
+                  ["timeline", "Evidence Timeline", Clock],
                   ["graph", "Relationship Graph", GitFork],
                   ["chat", "Investigation Chat (TA / EN)", MessageSquare],
                   ["guidance", "Summary & Guidance", Compass],
@@ -329,6 +372,7 @@ export const IntelligenceWorkspaceView: React.FC<
               onClick={() => {
                 void loadCaseIntelligence(activeCase.id);
                 void loadGraph(activeCase.id);
+                void loadTimeline(activeCase.id);
               }}
             >
               Refresh Analysis
@@ -588,7 +632,208 @@ export const IntelligenceWorkspaceView: React.FC<
             </div>
           )}
 
-          {/* TAB 2: RELATIONSHIP GRAPH */}
+          {/* TAB 2: UNIFIED CHRONOLOGICAL EVIDENCE TIMELINE (FR-8) */}
+          {activeTab === "timeline" && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-md bg-ivory/75 border border-stone/35 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-obsidian">Source Filters:</span>
+                  {(["cdr", "ipdr", "bank"] as TimelineEvidenceType[]).map((src) => {
+                    const active =
+                      timelineSources.length === 0 || timelineSources.includes(src);
+                    return (
+                      <button
+                        key={src}
+                        type="button"
+                        onClick={() => handleToggleTimelineSource(src)}
+                        className={`px-2.5 py-1 rounded-sm font-mono text-[11px] border transition-colors ${
+                          active
+                            ? "bg-obsidian text-ivory border-obsidian"
+                            : "bg-white text-obsidian/70 border-stone/40 hover:border-obsidian"
+                        }`}
+                      >
+                        {src.toUpperCase()}
+                      </button>
+                    );
+                  })}
+                  {timelineSources.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTimelineSources([])}
+                      className="text-[11px] underline text-crimson ml-1"
+                    >
+                      All Types
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <label className="inline-flex items-center gap-1.5 text-obsidian/80">
+                    <input
+                      type="checkbox"
+                      checked={showUndatedTimeline}
+                      onChange={(e) => setShowUndatedTimeline(e.target.checked)}
+                    />
+                    <span>Show undated records</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTimelineSort((prev) => (prev === "asc" ? "desc" : "asc"))
+                    }
+                    className="px-2.5 py-1 rounded-sm bg-white border border-stone/40 font-mono text-[11px] text-obsidian hover:border-obsidian"
+                  >
+                    Order: {timelineSort === "asc" ? "Oldest → Newest" : "Newest → Oldest"}
+                  </button>
+                </div>
+              </div>
+
+              {isLoadingTimeline && !timeline ? (
+                <p className="text-xs text-obsidian/65 p-4">
+                  Loading unified evidence timeline...
+                </p>
+              ) : timeline ? (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="p-3 rounded-md bg-ivory/80 border border-stone/35">
+                      <p className="text-[11px] uppercase tracking-wide text-obsidian/65">
+                        Total Matching Records
+                      </p>
+                      <p className="text-xl font-bold font-mono text-obsidian">
+                        {timeline.total_events}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-md bg-ivory/80 border border-stone/35">
+                      <p className="text-[11px] uppercase tracking-wide text-obsidian/65">
+                        Chronological Dated Events
+                      </p>
+                      <p className="text-xl font-bold font-mono text-obsidian">
+                        {timeline.total_dated_events}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-md bg-ivory/80 border border-stone/35">
+                      <p className="text-[11px] uppercase tracking-wide text-obsidian/65">
+                        Missing / Unparsed Timestamps
+                      </p>
+                      <p className="text-xl font-bold font-mono text-crimson">
+                        {timeline.total_undated_events}
+                      </p>
+                    </div>
+                  </div>
+
+                  {timeline.missing_timestamp_notice && (
+                    <AlertBanner
+                      tone="warning"
+                      title="Unparsed or Missing Timestamps Disclosed"
+                      message={timeline.missing_timestamp_notice}
+                    />
+                  )}
+
+                  {timeline.events.length === 0 && timeline.undated_events.length === 0 ? (
+                    <EmptyState
+                      surface="ivory"
+                      title="No Evidence Events for Selected Filters"
+                      description="Process CDR, IPDR, or Bank Statement evidence files for this case to build a unified chronological timeline."
+                    />
+                  ) : (
+                    <>
+                      {timeline.events.length > 0 && (
+                        <div className="space-y-2.5">
+                          <h3 className="text-sm font-semibold text-obsidian">
+                            Chronological Event Sequence ({timeline.crime_number})
+                          </h3>
+                          <ol className="border-l-2 border-champagne pl-4 space-y-3 ml-2">
+                            {timeline.events.map((ev) => (
+                              <li
+                                key={ev.event_id}
+                                className="relative p-3.5 rounded-sm bg-white border border-stone/35 space-y-1.5"
+                              >
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute -left-[23px] top-4 h-2.5 w-2.5 rounded-full bg-champagne border-2 border-ivory"
+                                />
+                                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                                  <div className="flex items-center gap-2">
+                                    <Badge
+                                      tone={
+                                        ev.evidence_type === "bank"
+                                          ? "accent"
+                                          : ev.evidence_type === "ipdr"
+                                          ? "ivory"
+                                          : "neutral"
+                                      }
+                                      mono
+                                    >
+                                      {ev.evidence_type.toUpperCase()}
+                                    </Badge>
+                                    <span className="font-semibold text-obsidian">
+                                      {ev.event_timestamp
+                                        ? new Date(ev.event_timestamp).toISOString().replace("T", " ").replace(".000Z", " UTC")
+                                        : "Timestamp unavailable"}
+                                    </span>
+                                  </div>
+                                  <span className="text-obsidian/65">
+                                    Case {ev.crime_number} &middot; File: {ev.filename}
+                                  </span>
+                                </div>
+                                <p className="text-xs font-semibold text-obsidian">
+                                  {ev.title}
+                                </p>
+                                <p className="text-xs text-obsidian/80">{ev.summary}</p>
+                                <p className="text-[11px] font-mono text-crimson">
+                                  Source: {ev.raw_reference}
+                                  {ev.sha256_prefix ? ` (SHA-256 ${ev.sha256_prefix}...)` : ""}
+                                </p>
+                              </li>
+                            ))}
+                          </ol>
+                        </div>
+                      )}
+
+                      {showUndatedTimeline && timeline.undated_events.length > 0 && (
+                        <div className="space-y-2.5 pt-2">
+                          <h3 className="text-sm font-semibold text-crimson flex items-center gap-1.5">
+                            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                            Undated / Unparsed Timestamp Records ({timeline.total_undated_events})
+                          </h3>
+                          <div className="space-y-2">
+                            {timeline.undated_events.map((ev) => (
+                              <div
+                                key={ev.event_id}
+                                className="p-3 rounded-sm bg-ivory/80 border border-crimson/35 text-xs space-y-1"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
+                                  <div className="flex items-center gap-2">
+                                    <Badge tone="critical" mono>
+                                      {ev.evidence_type.toUpperCase()} · UNDATED
+                                    </Badge>
+                                    <span className="text-obsidian/80">
+                                      Raw timestamp:{" "}
+                                      {ev.timestamp_raw ? `"${ev.timestamp_raw}"` : "missing"}
+                                    </span>
+                                  </div>
+                                  <span className="text-obsidian/65">
+                                    {ev.crime_number} &middot; {ev.filename}
+                                  </span>
+                                </div>
+                                <p className="font-semibold text-obsidian">{ev.title}</p>
+                                <p className="text-obsidian/80">{ev.summary}</p>
+                                <p className="text-[11px] font-mono text-crimson">
+                                  Source: {ev.raw_reference}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          {/* TAB 3: RELATIONSHIP GRAPH */}
           {activeTab === "graph" && (
             <RelationshipGraphPanel
               graph={graph}

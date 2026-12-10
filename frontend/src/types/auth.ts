@@ -212,16 +212,26 @@ export interface CaseIndicatorItem {
   created_at: string;
 }
 
+export interface CrossCaseSourceRefItem {
+  source_type: string;
+  source_reference: string;
+  evidence_filename?: string | null;
+}
+
 export interface CrossCaseMatchItem {
   indicator_type: string;
   normalized_value: string;
   current_case_source_type: string;
   current_case_source_reference: string;
+  current_evidence_filename?: string | null;
   matched_case_id: string;
   matched_crime_number: string;
   matched_case_title: string;
   matched_source_type: string;
   matched_source_reference: string;
+  matched_evidence_filename?: string | null;
+  current_case_sources?: CrossCaseSourceRefItem[];
+  matched_case_sources?: CrossCaseSourceRefItem[];
   ambiguity_warning: string | null;
 }
 
