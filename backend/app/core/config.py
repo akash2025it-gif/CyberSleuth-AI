@@ -54,6 +54,10 @@ class Settings(BaseSettings):
     local_ai_threads: int = 4
     local_ai_offline_only: bool = True
 
+    # Long conversation context management (M6B)
+    conversation_context_token_budget: int = Field(default=1600, ge=256, le=32768)
+    conversation_recent_verbatim_turns: int = Field(default=8, ge=2, le=50)
+
     # Allowed local origins (Vite dev server & Electron file/custom origin)
     cors_origins: list[str] = [
         "http://127.0.0.1:5173",

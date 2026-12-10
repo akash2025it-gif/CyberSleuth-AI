@@ -135,6 +135,25 @@ class CaseConversationMessageItem(BaseModel):
     created_at: datetime
 
 
+class ConversationContextSummaryItem(BaseModel):
+    """Persisted compacted summary snapshot for long case conversations."""
+
+    id: uuid.UUID
+    case_id: uuid.UUID
+    summary_version: int
+    compacted_message_count: int
+    retained_recent_count: int
+    covered_through_message_id: uuid.UUID | None = None
+    token_budget: int
+    compacted_token_estimate: int
+    generation_mode: str
+    summary_text: str
+    structured_memory_json: dict | None = None
+    is_active: bool
+    created_at: datetime
+    updated_at: datetime
+
+
 class CaseMemoryContextResponse(BaseModel):
     """Case-isolated conversation memory context (FR-11.1–11.3)."""
 
@@ -145,6 +164,8 @@ class CaseMemoryContextResponse(BaseModel):
     activity_count: int
     message_count: int
     messages: list[CaseConversationMessageItem]
+    context_summary: ConversationContextSummaryItem | None = None
+    context_management: dict | None = None
 
 
 class CaseIndicatorCreateRequest(BaseModel):

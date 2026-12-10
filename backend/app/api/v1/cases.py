@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.ai.context_compaction_service import build_rolling_conversation_context
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
 from app.core.rbac import Permission
@@ -27,6 +28,7 @@ from app.schemas.case import (
     CaseMemoryContextResponse,
     CaseStatusUpdateRequest,
     CaseUpdateRequest,
+    ConversationContextSummaryItem,
     CrossCaseMatchesResponse,
     FolderPathRequest,
     FolderValidationResponse,
@@ -257,6 +259,27 @@ def post_assign_folder(
     return _to_detail(case, activities)
 
 
+def _serialize_context_summary(summary_row) -> ConversationContextSummaryItem | None:
+    if summary_row is None:
+        return None
+    return ConversationContextSummaryItem(
+        id=summary_row.id,
+        case_id=summary_row.case_id,
+        summary_version=summary_row.summary_version,
+        compacted_message_count=summary_row.compacted_message_count,
+        retained_recent_count=summary_row.retained_recent_count,
+        covered_through_message_id=summary_row.covered_through_message_id,
+        token_budget=summary_row.token_budget,
+        compacted_token_estimate=summary_row.compacted_token_estimate,
+        generation_mode=summary_row.generation_mode,
+        summary_text=summary_row.summary_text,
+        structured_memory_json=summary_row.structured_memory_json,
+        is_active=summary_row.is_active,
+        created_at=summary_row.created_at,
+        updated_at=summary_row.updated_at,
+    )
+
+
 @router.get("/{case_id}/memory", response_model=CaseMemoryContextResponse)
 def get_case_memory_boundary(
     case_id: uuid.UUID,
@@ -264,8 +287,9 @@ def get_case_memory_boundary(
         require_permission(Permission.CASE_MANAGE)
     ),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> CaseMemoryContextResponse:
-    """Restore strictly isolated conversation history and memory context for a case."""
+    """Restore strictly isolated conversation history, active compacted context, and activity count."""
     officer, _ = auth_ctx
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
     act_count = int(
@@ -273,6 +297,64 @@ def get_case_memory_boundary(
             select(func.count(CaseActivity.id)).where(CaseActivity.case_id == case.id)
         ).scalar_one()
         or 0
+    )
+    messages = list_case_conversation_messages(db, case_id=case.id, officer=officer)
+    rolling_ctx = build_rolling_conversation_context(
+        db,
+        case_id=case.id,
+        officer=officer,
+        settings=settings,
+        persist_if_exceeded=False,
+    )
+    return CaseMemoryContextResponse(
+        case_id=case.id,
+        crime_number=case.crime_number,
+        evidence_folder_path=case.evidence_folder_path,
+        isolated_scope_key=f"case:{case.id}",
+        activity_count=act_count,
+        message_count=len(messages),
+        messages=[
+            CaseConversationMessageItem(
+                id=m.id,
+                case_id=m.case_id,
+                user_id=m.user_id,
+                role=m.role,
+                content=m.content,
+                language=m.language,
+                source_refs_json=m.source_refs_json,
+                created_at=m.created_at,
+            )
+            for m in messages
+        ],
+        context_summary=_serialize_context_summary(rolling_ctx.summary_record),
+        context_management=rolling_ctx.to_metadata_dict(),
+    )
+
+
+@router.post("/{case_id}/memory/compact", response_model=CaseMemoryContextResponse)
+def compact_case_memory_boundary(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.CASE_MANAGE)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> CaseMemoryContextResponse:
+    """Trigger token-budget-aware compaction for older turns while preserving complete history."""
+    officer, _ = auth_ctx
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    act_count = int(
+        db.execute(
+            select(func.count(CaseActivity.id)).where(CaseActivity.case_id == case.id)
+        ).scalar_one()
+        or 0
+    )
+    rolling_ctx = build_rolling_conversation_context(
+        db,
+        case_id=case.id,
+        officer=officer,
+        settings=settings,
+        persist_if_exceeded=True,
     )
     messages = list_case_conversation_messages(db, case_id=case.id, officer=officer)
     return CaseMemoryContextResponse(
@@ -295,6 +377,8 @@ def get_case_memory_boundary(
             )
             for m in messages
         ],
+        context_summary=_serialize_context_summary(rolling_ctx.summary_record),
+        context_management=rolling_ctx.to_metadata_dict(),
     )
 
 

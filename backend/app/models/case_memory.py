@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, JSONBCompat, utcnow
@@ -97,6 +97,58 @@ class CaseIndicator(Base):
         nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+    )
+
+
+class CaseConversationSummary(Base):
+    """Compacted rolling context snapshot for long case-isolated conversations (FR-11)."""
+
+    __tablename__ = "case_conversation_summaries"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_id",
+            "summary_version",
+            name="uq_case_conversation_summaries_case_version",
+        ),
+        Index("ix_case_conv_summaries_case_active", "case_id", "is_active"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("cases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    summary_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    compacted_message_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    retained_recent_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    covered_through_message_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("case_conversation_messages.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    covered_message_ids_json: Mapped[list | None] = mapped_column(JSONBCompat, nullable=True)
+    token_budget: Mapped[int] = mapped_column(Integer, nullable=False, default=1600)
+    compacted_token_estimate: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    generation_mode: Mapped[str] = mapped_column(
+        String(48),
+        nullable=False,
+        default="deterministic_local_compaction",
+    )
+    summary_text: Mapped[str] = mapped_column(Text, nullable=False)
+    structured_memory_json: Mapped[dict | None] = mapped_column(JSONBCompat, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        index=True,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=utcnow,

@@ -4,6 +4,7 @@ from app.models.audit import AuditLog, SystemSetting
 from app.models.case import Case, CaseActivity, CaseStatus
 from app.models.case_memory import (
     CaseConversationMessage,
+    CaseConversationSummary,
     CaseIndicator,
     ConversationRole,
     IndicatorType,
@@ -35,6 +36,7 @@ __all__ = [
     "Case",
     "CaseActivity",
     "CaseConversationMessage",
+    "CaseConversationSummary",
     "CaseIndicator",
     "CaseStatus",
     "ConversationRole",

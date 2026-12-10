@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.context_compaction_service import build_rolling_conversation_context
 from app.ai.local_llm import inspect_local_model_status, synthesize_with_local_llama
 from app.ai.retrieval import (
     cite_bank,
@@ -127,9 +128,25 @@ def ask_investigation_chat(
             detail=f"Local AI model unavailable: {model_status.status_message}",
         )
 
-    # Restore previous turns strictly for THIS case to resolve follow-ups & maintain memory
-    prior_messages = list_case_conversation_messages(db, case_id=case.id, officer=officer)
-    history_texts = [m.content for m in prior_messages]
+    # Restore rolling case-scoped context strictly for THIS case BEFORE appending the new question
+    pre_rolling = build_rolling_conversation_context(
+        db,
+        case_id=case.id,
+        officer=officer,
+        settings=cfg,
+        persist_if_exceeded=True,
+    )
+    summary_texts = (
+        [pre_rolling.summary_record.summary_text]
+        if pre_rolling.summary_record is not None
+        else []
+    )
+    history_texts = summary_texts + [m.content for m in pre_rolling.retained_messages]
+    structured_mem = (
+        pre_rolling.summary_record.structured_memory_json
+        if pre_rolling.summary_record is not None
+        else None
+    )
 
     # Save the officer's message in persistent case memory
     user_msg = add_case_conversation_message(
@@ -210,6 +227,16 @@ def ask_investigation_chat(
     ]
     explicit_ips = _IP_EXTRACT_RE.findall(clean_question)
     followup_phones, followup_ips = _extract_followup_identifiers(history_texts)
+    if structured_mem and isinstance(structured_mem, dict):
+        ids_block = structured_mem.get("identifiers", {})
+        for p_entry in reversed(ids_block.get("phones", [])):
+            pval = p_entry.get("value") if isinstance(p_entry, dict) else None
+            if pval and pval not in followup_phones:
+                followup_phones.append(pval)
+        for ip_entry in reversed(ids_block.get("ips", [])):
+            ipval = ip_entry.get("value") if isinstance(ip_entry, dict) else None
+            if ipval and ipval not in followup_ips:
+                followup_ips.append(ipval)
 
     # Use follow-up context if question uses coreference ("this number", "அந்த நம்பர்", "that number", "calls made by it")
     has_coreference = any(
@@ -541,6 +568,20 @@ def ask_investigation_chat(
         model_metadata=llm_meta,
     )
 
+    # Refresh rolling context / compact older turns if conversation now exceeds token budget.
+    post_rolling = build_rolling_conversation_context(
+        db,
+        case_id=case.id,
+        officer=officer,
+        settings=cfg,
+        persist_if_exceeded=True,
+    )
+    enriched_meta = {
+        **llm_meta,
+        "context_management": post_rolling.to_metadata_dict(),
+    }
+    asst_msg.model_metadata_json = enriched_meta
+
     append_audit_log(
         db,
         actor_id=officer.id,
@@ -556,9 +597,11 @@ def ask_investigation_chat(
             "citation_count": len(citations),
             "unsupported": unsupported,
             "prompt_injection_blocked": prompt_injection_blocked,
-            "llm_used": llm_meta.get("llm_used", False),
-            "model_filename": llm_meta.get("model_filename"),
-            "model_sha256": llm_meta.get("model_sha256"),
+            "llm_used": enriched_meta.get("llm_used", False),
+            "model_filename": enriched_meta.get("model_filename"),
+            "model_sha256": enriched_meta.get("model_sha256"),
+            "compaction_status": post_rolling.compaction_status,
+            "compacted_message_count": post_rolling.compacted_message_count,
         },
     )
     db.commit()
@@ -577,5 +620,5 @@ def ask_investigation_chat(
         unsupported_or_insufficient=unsupported,
         prompt_injection_blocked=prompt_injection_blocked,
         model_status=model_status,
-        model_metadata=llm_meta,
+        model_metadata=enriched_meta,
     )
