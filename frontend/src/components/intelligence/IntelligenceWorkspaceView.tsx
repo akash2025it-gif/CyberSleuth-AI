@@ -9,6 +9,7 @@ import {
   GitFork,
   MessageSquare,
   RefreshCw,
+  Scale,
   Send,
   ShieldAlert,
   TrendingUp,
@@ -924,6 +925,119 @@ export const IntelligenceWorkspaceView: React.FC<
                   <span>
                     Adversarial instruction text inside input/evidence was neutralized cleanly without altering system behavior or SQL execution.
                   </span>
+                </div>
+              )}
+
+              {latestChatReply?.legal_assistance && (
+                <div
+                  data-testid="legal-assistance-panel"
+                  className="p-4 rounded-md bg-white border border-stone/45 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Scale className="h-4 w-4 text-crimson" aria-hidden="true" />
+                      <h3 className="text-sm font-semibold text-obsidian">
+                        Advisory Legal Reference (Verified Local Corpus)
+                      </h3>
+                    </div>
+                    <Badge
+                      tone={
+                        latestChatReply.legal_assistance.refusal_or_verification_required
+                          ? "critical"
+                          : "ivory"
+                      }
+                      mono
+                    >
+                      {latestChatReply.legal_assistance.refusal_or_verification_required
+                        ? "VERIFICATION REQUIRED"
+                        : `${latestChatReply.legal_assistance.legal_provisions.length} VERIFIED PROVISION(S)`}
+                    </Badge>
+                  </div>
+
+                  <AlertBanner
+                    tone="warning"
+                    title="Advisory Legal Notice — Non-Binding"
+                    message={latestChatReply.legal_assistance.mandatory_disclaimer}
+                  />
+
+                  {latestChatReply.legal_assistance.refusal_or_verification_required && (
+                    <AlertBanner
+                      tone="critical"
+                      title="Unverified or Missing Statutory Reference"
+                      message={
+                        latestChatReply.legal_assistance.unverified_or_missing_sections.length > 0
+                          ? `Not verified in local statutory corpus: ${latestChatReply.legal_assistance.unverified_or_missing_sections.join(", ")}. Verify directly against official Gazette / India Code texts.`
+                          : "Local verified statutory corpus is unavailable or failed integrity verification."
+                      }
+                    />
+                  )}
+
+                  {latestChatReply.legal_assistance.legal_provisions.length > 0 && (
+                    <div className="space-y-2.5">
+                      {latestChatReply.legal_assistance.legal_provisions.map((prov, idx) => (
+                        <div
+                          key={`${prov.statute_code}-${prov.section_number}-${idx}`}
+                          className="p-3 rounded-sm bg-ivory/70 border border-stone/35 text-xs space-y-1.5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-obsidian">
+                              {prov.section_reference} — {prov.section_title}
+                            </span>
+                            <Badge tone="ivory" mono>
+                              {prov.statute_code} · Effective {prov.effective_date}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] font-mono text-obsidian/70">
+                            {prov.statute_title} ({prov.act_number}) · {prov.issuing_authority} · Version {prov.publication_version_date}
+                          </p>
+                          <p className="text-obsidian/85 leading-relaxed">
+                            {prov.verified_provision_text}
+                          </p>
+                          {prov.legacy_equivalents.length > 0 && (
+                            <p className="text-[11px] text-obsidian/80">
+                              <span className="font-semibold">Legacy Equivalents:</span>{" "}
+                              {prov.legacy_equivalents.join("; ")}
+                            </p>
+                          )}
+                          {prov.transition_explanation && (
+                            <p className="text-[11px] text-obsidian/75 italic">
+                              {prov.transition_explanation}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {(latestChatReply.legal_assistance.possible_relevance.length > 0 ||
+                    latestChatReply.legal_assistance.missing_information.length > 0) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      {latestChatReply.legal_assistance.possible_relevance.length > 0 && (
+                        <div className="p-3 rounded-sm bg-ivory/60 border border-stone/30 space-y-1">
+                          <p className="font-semibold text-obsidian">
+                            Possible Evidence Relevance (Advisory)
+                          </p>
+                          <ul className="list-disc pl-4 space-y-1 text-obsidian/80">
+                            {latestChatReply.legal_assistance.possible_relevance.map((item, i) => (
+                              <li key={i}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      {latestChatReply.legal_assistance.missing_information.length > 0 && (
+                        <div className="p-3 rounded-sm bg-ivory/60 border border-stone/30 space-y-1">
+                          <p className="font-semibold text-obsidian">
+                            Missing Information / Gaps
+                          </p>
+                          <ul className="list-disc pl-4 space-y-1 text-obsidian/80">
+                            {latestChatReply.legal_assistance.missing_information.map((item, i) => (
+                              <li key={i}>{item}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

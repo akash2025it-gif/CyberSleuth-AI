@@ -218,6 +218,55 @@ class LocalModelManagementResponse(BaseModel):
     models: list[LocalModelArtifactItem] = Field(default_factory=list)
 
 
+class VerifiedLegalProvisionItem(BaseModel):
+    statute_code: str
+    statute_title: str
+    act_number: str
+    section_number: str
+    section_title: str
+    section_reference: str
+    issuing_authority: str
+    enacting_authority: str = "Parliament of India"
+    administering_ministry: str = ""
+    gazette_publisher: str = "The Gazette of India (Controller of Publications / Department of Publication)"
+    source_publisher: str = "India Code Digital Repository (indiacode.nic.in), Legislative Department, Ministry of Law and Justice"
+    publication_version_date: str
+    commencement_date: str = ""
+    effective_date: str
+    verified_as_of_date: str = ""
+    amendment_status: str = ""
+    source_title: str
+    verified_provision_text: str
+    legacy_equivalents: list[str] = Field(default_factory=list)
+    transition_explanation: str | None = None
+
+
+class LegalAssistanceRequest(BaseModel):
+    question: str = Field(..., min_length=1, max_length=2000)
+    language: Literal["auto", "en", "ta", "mixed"] = "auto"
+    require_llm_narrative: bool = False
+
+
+class LegalAssistanceResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    detected_language: Literal["en", "ta", "mixed"]
+    legal_source_available: bool
+    refusal_or_verification_required: bool = False
+    unverified_or_missing_sections: list[str] = Field(default_factory=list)
+    mandatory_disclaimer: str
+    legal_provisions: list[VerifiedLegalProvisionItem] = Field(default_factory=list)
+    evidence_identified: list[str] = Field(default_factory=list)
+    possible_relevance: list[str] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+    ai_commentary: str | None = None
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+    answer: str
+    prompt_injection_blocked: bool = False
+    model_status: LocalModelStatusResponse
+    model_metadata: dict[str, Any] = Field(default_factory=dict)
+
+
 class InvestigationChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
     language: Literal["auto", "en", "ta", "mixed"] = "auto"
@@ -239,6 +288,7 @@ class InvestigationChatResponse(BaseModel):
     prompt_injection_blocked: bool = False
     model_status: LocalModelStatusResponse
     model_metadata: dict[str, Any] = Field(default_factory=dict)
+    legal_assistance: LegalAssistanceResponse | None = None
 
 
 TimelineEvidenceType = Literal["cdr", "ipdr", "bank"]

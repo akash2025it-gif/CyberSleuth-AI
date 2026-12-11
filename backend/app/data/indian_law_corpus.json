@@ -1,0 +1,492 @@
+{
+  "corpus_id": "cybersleuth-in-criminal-statutes-2026",
+  "corpus_version": "2026.12.11-india-code-verified-v2",
+  "verified_as_of_date": "2026-12-11",
+  "jurisdiction": "Republic of India",
+  "sources": {
+    "BNS_2023": {
+      "statute_code": "BNS_2023",
+      "statute_title": "The Bharatiya Nyaya Sanhita, 2023",
+      "short_name": "BNS",
+      "act_number": "Act No. 45 of 2023",
+      "issuing_authority": "Parliament of India; Administering Ministry: Ministry of Home Affairs (MHA); Source: India Code (indiacode.nic.in)",
+      "enacting_authority": "Parliament of India",
+      "administering_ministry": "Ministry of Home Affairs (MHA), Government of India",
+      "gazette_publisher": "The Gazette of India (Controller of Publications / Department of Publication)",
+      "source_publisher": "India Code Digital Repository (indiacode.nic.in), Legislative Department, Ministry of Law and Justice",
+      "enactment_date": "2023-12-25",
+      "publication_version_date": "2023-12-25",
+      "commencement_date": "2024-07-01",
+      "effective_date": "2024-07-01",
+      "verified_as_of_date": "2026-12-11",
+      "commencement_exclusions": [
+        "Section 106(2) of BNS, 2023 is NOT IN FORCE as of 2026-12-11 (explicitly excluded by MHA Commencement Notification S.O. 850(E) dated 2024-02-23)."
+      ],
+      "amendment_status": "As enacted (Act No. 45 of 2023); commenced w.e.f. 2024-07-01 via S.O. 850(E) dated 2024-02-23 excluding Section 106(2). No subsequent amending Act notified as of 2026-12-11.",
+      "repeal_and_savings_section": "Section 358 of BNS, 2023 (repeals IPC, 1860; saves pre-2024-07-01 offences, liabilities, penalties, and pending proceedings)",
+      "replaces_legacy_act": "Indian Penal Code, 1860 (Act No. 45 of 1860)",
+      "source_title": "Gazette of India / India Code (indiacode.nic.in) — The Bharatiya Nyaya Sanhita, 2023 (Act No. 45 of 2023, MHA)"
+    },
+    "BNSS_2023": {
+      "statute_code": "BNSS_2023",
+      "statute_title": "The Bharatiya Nagarik Suraksha Sanhita, 2023",
+      "short_name": "BNSS",
+      "act_number": "Act No. 46 of 2023",
+      "issuing_authority": "Parliament of India; Administering Ministry: Ministry of Home Affairs (MHA); Source: India Code (indiacode.nic.in)",
+      "enacting_authority": "Parliament of India",
+      "administering_ministry": "Ministry of Home Affairs (MHA), Government of India",
+      "gazette_publisher": "The Gazette of India (Controller of Publications / Department of Publication)",
+      "source_publisher": "India Code Digital Repository (indiacode.nic.in), Legislative Department, Ministry of Law and Justice",
+      "enactment_date": "2023-12-25",
+      "publication_version_date": "2023-12-25",
+      "commencement_date": "2024-07-01",
+      "effective_date": "2024-07-01",
+      "verified_as_of_date": "2026-12-11",
+      "commencement_exclusions": [
+        "First Schedule entry relating to Section 106(2) BNS is NOT IN FORCE as of 2026-12-11 (excluded by MHA Notification S.O. 850(E) dated 2024-02-23)."
+      ],
+      "amendment_status": "As enacted (Act No. 46 of 2023); commenced w.e.f. 2024-07-01 via S.O. 850(E) excluding the First Schedule entry for BNS Section 106(2). No subsequent amending Act notified as of 2026-12-11.",
+      "repeal_and_savings_section": "Section 531 of BNSS, 2023 (repeals CrPC, 1973; s. 531(2)(a) mandates pending appeals, trials, inquiries, and investigations immediately before 2024-07-01 continue under CrPC, 1973)",
+      "replaces_legacy_act": "Code of Criminal Procedure, 1973 (Act No. 2 of 1974)",
+      "source_title": "Gazette of India / India Code (indiacode.nic.in) — The Bharatiya Nagarik Suraksha Sanhita, 2023 (Act No. 46 of 2023, MHA)"
+    },
+    "BSA_2023": {
+      "statute_code": "BSA_2023",
+      "statute_title": "The Bharatiya Sakshya Adhiniyam, 2023",
+      "short_name": "BSA",
+      "act_number": "Act No. 47 of 2023",
+      "issuing_authority": "Parliament of India; Administering Ministry: Ministry of Home Affairs (MHA); Source: India Code (indiacode.nic.in)",
+      "enacting_authority": "Parliament of India",
+      "administering_ministry": "Ministry of Home Affairs (MHA), Government of India",
+      "gazette_publisher": "The Gazette of India (Controller of Publications / Department of Publication)",
+      "source_publisher": "India Code Digital Repository (indiacode.nic.in), Legislative Department, Ministry of Law and Justice",
+      "enactment_date": "2023-12-25",
+      "publication_version_date": "2023-12-25",
+      "commencement_date": "2024-07-01",
+      "effective_date": "2024-07-01",
+      "verified_as_of_date": "2026-12-11",
+      "commencement_exclusions": [],
+      "amendment_status": "As enacted (Act No. 47 of 2023); commenced in full w.e.f. 2024-07-01. No subsequent amending Act notified as of 2026-12-11.",
+      "repeal_and_savings_section": "Section 170 of BSA, 2023 (repeals Indian Evidence Act, 1872; s. 170(2) mandates pending applications, trials, inquiries, investigations, proceedings, and appeals immediately before 2024-07-01 continue under IEA, 1872)",
+      "replaces_legacy_act": "Indian Evidence Act, 1872 (Act No. 1 of 1872)",
+      "source_title": "Gazette of India / India Code (indiacode.nic.in) — The Bharatiya Sakshya Adhiniyam, 2023 (Act No. 47 of 2023, MHA)"
+    },
+    "IT_ACT_2000": {
+      "statute_code": "IT_ACT_2000",
+      "statute_title": "The Information Technology Act, 2000",
+      "short_name": "IT Act",
+      "act_number": "Act No. 21 of 2000",
+      "issuing_authority": "Parliament of India; Administering Ministry: Ministry of Electronics and Information Technology (MeitY); Source: India Code (indiacode.nic.in)",
+      "enacting_authority": "Parliament of India",
+      "administering_ministry": "Ministry of Electronics and Information Technology (MeitY), Government of India",
+      "gazette_publisher": "The Gazette of India (Controller of Publications / Department of Publication)",
+      "source_publisher": "India Code Digital Repository (indiacode.nic.in), Legislative Department, Ministry of Law and Justice",
+      "enactment_date": "2000-06-09",
+      "publication_version_date": "2000-06-09",
+      "commencement_date": "2000-10-17",
+      "effective_date": "2000-10-17",
+      "verified_as_of_date": "2026-12-11",
+      "commencement_exclusions": [
+        "Section 66A (struck down in Shreya Singhal v. Union of India, 2015) was formally omitted by the Jan Vishwas (Amendment of Provisions) Act, 2023 (effective 2023-11-30)."
+      ],
+      "amendment_status": "As amended by IT (Amendment) Act, 2008 (Act No. 10 of 2009) and Jan Vishwas (Amendment of Provisions) Act, 2023 (Act No. 18 of 2023, S.O. 4745(E) effective 2023-11-30). Verified up to 2026-12-11.",
+      "repeal_and_savings_section": null,
+      "replaces_legacy_act": null,
+      "source_title": "Gazette of India / India Code (indiacode.nic.in) — The Information Technology Act, 2000 (Act No. 21 of 2000, MeitY, as amended up to Jan Vishwas Act, 2023)"
+    }
+  },
+  "legacy_transitions": {
+    "IPC:120A": {"statute_code": "BNS_2023", "section_number": "61", "legacy_label": "IPC Section 120A", "note": "Replaced by BNS 2023 Section 61 effective 2024-07-01; IPC applies only under saving provisions if the alleged act occurred before 2024-07-01."},
+    "IPC:120B": {"statute_code": "BNS_2023", "section_number": "61", "legacy_label": "IPC Section 120B", "note": "Replaced by BNS 2023 Section 61 effective 2024-07-01; verify incident date with the Legal Cell before citing legacy IPC."},
+    "IPC:304A": {"statute_code": "BNS_2023", "section_number": "106(1)", "legacy_label": "IPC Section 304A", "note": "Replaced by BNS 2023 Section 106(1) effective 2024-07-01 (note: BNS Section 106(2) is NOT IN FORCE per MHA S.O. 850(E) dated 2024-02-23). Under BNS Section 358(2), pre-2024-07-01 offences remain governed by IPC 1860."},
+    "IPC:383": {"statute_code": "BNS_2023", "section_number": "308", "legacy_label": "IPC Section 383", "note": "Replaced by BNS 2023 Section 308 effective 2024-07-01."},
+    "IPC:384": {"statute_code": "BNS_2023", "section_number": "308", "legacy_label": "IPC Section 384", "note": "Replaced by BNS 2023 Section 308 effective 2024-07-01."},
+    "IPC:405": {"statute_code": "BNS_2023", "section_number": "316", "legacy_label": "IPC Section 405", "note": "Replaced by BNS 2023 Section 316 effective 2024-07-01."},
+    "IPC:406": {"statute_code": "BNS_2023", "section_number": "316", "legacy_label": "IPC Section 406", "note": "Replaced by BNS 2023 Section 316 effective 2024-07-01."},
+    "IPC:409": {"statute_code": "BNS_2023", "section_number": "316", "legacy_label": "IPC Section 409", "note": "Replaced by BNS 2023 Section 316(5) effective 2024-07-01."},
+    "IPC:415": {"statute_code": "BNS_2023", "section_number": "318", "legacy_label": "IPC Section 415", "note": "Replaced by BNS 2023 Section 318 effective 2024-07-01."},
+    "IPC:416": {"statute_code": "BNS_2023", "section_number": "319", "legacy_label": "IPC Section 416", "note": "Replaced by BNS 2023 Section 319 effective 2024-07-01."},
+    "IPC:417": {"statute_code": "BNS_2023", "section_number": "318", "legacy_label": "IPC Section 417", "note": "Replaced by BNS 2023 Section 318(2) effective 2024-07-01."},
+    "IPC:418": {"statute_code": "BNS_2023", "section_number": "318", "legacy_label": "IPC Section 418", "note": "Replaced by BNS 2023 Section 318(3) effective 2024-07-01."},
+    "IPC:419": {"statute_code": "BNS_2023", "section_number": "319", "legacy_label": "IPC Section 419", "note": "Replaced by BNS 2023 Section 319 effective 2024-07-01."},
+    "IPC:420": {"statute_code": "BNS_2023", "section_number": "318", "legacy_label": "IPC Section 420", "note": "Replaced by BNS 2023 Section 318(4) effective 2024-07-01; under BNS Section 358(2) (Repeal and Savings), pre-2024-07-01 offences, liabilities, and ongoing proceedings remain governed by legacy IPC 1860 rather than automatically shifting to BNS 2023."},
+    "IPC:463": {"statute_code": "BNS_2023", "section_number": "336", "legacy_label": "IPC Section 463", "note": "Replaced by BNS 2023 Section 336 effective 2024-07-01."},
+    "IPC:465": {"statute_code": "BNS_2023", "section_number": "336", "legacy_label": "IPC Section 465", "note": "Replaced by BNS 2023 Section 336(2) effective 2024-07-01."},
+    "IPC:468": {"statute_code": "BNS_2023", "section_number": "336", "legacy_label": "IPC Section 468", "note": "Replaced by BNS 2023 Section 336(3) effective 2024-07-01."},
+    "IPC:471": {"statute_code": "BNS_2023", "section_number": "340", "legacy_label": "IPC Section 471", "note": "Replaced by BNS 2023 Section 340(2) effective 2024-07-01."},
+    "IPC:503": {"statute_code": "BNS_2023", "section_number": "351", "legacy_label": "IPC Section 503", "note": "Replaced by BNS 2023 Section 351 effective 2024-07-01."},
+    "IPC:506": {"statute_code": "BNS_2023", "section_number": "351", "legacy_label": "IPC Section 506", "note": "Replaced by BNS 2023 Section 351(2)/(3) effective 2024-07-01."},
+    "CRPC:91": {"statute_code": "BNSS_2023", "section_number": "94", "legacy_label": "CrPC Section 91", "note": "Replaced by BNSS 2023 Section 94 effective 2024-07-01 (explicitly covering electronic communication and communication devices). Under BNSS Section 531(2)(a), any appeal, application, trial, inquiry, or investigation pending immediately before 2024-07-01 continues under CrPC 1973."},
+    "CRPC:102": {"statute_code": "BNSS_2023", "section_number": "106", "legacy_label": "CrPC Section 102", "note": "Replaced by BNSS 2023 Section 106 effective 2024-07-01; pending pre-2024-07-01 proceedings continue under CrPC 1973 per BNSS Section 531(2)(a)."},
+    "CRPC:154": {"statute_code": "BNSS_2023", "section_number": "173", "legacy_label": "CrPC Section 154", "note": "Replaced by BNSS 2023 Section 173 effective 2024-07-01; pending pre-2024-07-01 proceedings continue under CrPC 1973 per BNSS Section 531(2)(a)."},
+    "CRPC:160": {"statute_code": "BNSS_2023", "section_number": "179", "legacy_label": "CrPC Section 160", "note": "Replaced by BNSS 2023 Section 179 effective 2024-07-01; pending pre-2024-07-01 proceedings continue under CrPC 1973 per BNSS Section 531(2)(a)."},
+    "CRPC:173": {"statute_code": "BNSS_2023", "section_number": "193", "legacy_label": "CrPC Section 173", "note": "Replaced by BNSS 2023 Section 193 effective 2024-07-01; pending pre-2024-07-01 proceedings continue under CrPC 1973 per BNSS Section 531(2)(a)."},
+    "IEA:65B": {"statute_code": "BSA_2023", "section_number": "63", "legacy_label": "Indian Evidence Act Section 65B", "note": "Replaced by BSA 2023 Section 63 effective 2024-07-01, requiring hash value disclosure and structured certification under Section 63(4) and Schedule. Under BSA Section 170(2) (Repeal and Savings), proceedings pending immediately before 2024-07-01 continue under the Indian Evidence Act, 1872."}
+  },
+  "sections": [
+    {
+      "id": "BNS_2023:61",
+      "statute_code": "BNS_2023",
+      "section_number": "61",
+      "section_title": "Criminal conspiracy",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 61",
+      "verified_provision_text": "Defines criminal conspiracy as an agreement between two or more persons to do, or cause to be done, an illegal act, or an act that is not illegal by illegal means. Sub-section (2) prescribes punishment graded according to whether the conspired offence carries death, life imprisonment, or rigorous imprisonment of two years or upwards.",
+      "legacy_equivalents": ["IPC Section 120A", "IPC Section 120B"],
+      "transition_explanation": "Replaces IPC Sections 120A and 120B w.e.f. 2024-07-01. Offences committed before 2024-07-01 remain subject to transitional saving rules.",
+      "keywords": ["conspiracy", "co-accused", "coordinated", "shared imei", "multi-sim", "network", "கூட்டு சதி"],
+      "evidence_modalities": ["cdr", "ipdr", "bank"],
+      "required_corroboration": [
+        "Evidence demonstrating prior agreement or meeting of minds between two or more identifiable individuals",
+        "Corroboration linking technical identifiers (shared IMEI, bank account, IP) to specific human custodians"
+      ]
+    },
+    {
+      "id": "BNS_2023:106(1)",
+      "statute_code": "BNS_2023",
+      "section_number": "106(1)",
+      "section_title": "Causing death by negligence (Sub-section (1))",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 106(1)",
+      "verified_provision_text": "IN FORCE w.e.f. 2024-07-01: Whoever causes death of any person by doing any rash or negligent act not amounting to culpable homicide shall be punished with imprisonment of either description for a term up to five years, and shall also be liable to fine (up to two years and fine where done by a registered medical practitioner while performing a medical procedure). STATUS OF SUB-SECTION 106(2): Section 106(2) (hit-and-run without reporting) is NOT IN FORCE as of 2026-12-11, having been excluded by MHA Notification S.O. 850(E) dated 2024-02-23.",
+      "legacy_equivalents": ["IPC Section 304A"],
+      "transition_explanation": "BNS Section 106(1) replaces IPC Section 304A w.e.f. 2024-07-01 (pre-2024-07-01 acts remain governed by IPC 1860 under BNS Section 358(2)). BNS Section 106(2) is NOT IN FORCE under S.O. 850(E).",
+      "keywords": ["106", "106(1)", "negligence", "rash or negligent act", "causing death", "304a"],
+      "evidence_modalities": ["document"],
+      "required_corroboration": [
+        "Evidence establishing a rash or negligent act causing death not amounting to culpable homicide",
+        "Confirmation that Section 106(2) is NOT invoked, as sub-section (2) has not been brought into force"
+      ]
+    },
+    {
+      "id": "BNS_2023:308",
+      "statute_code": "BNS_2023",
+      "section_number": "308",
+      "section_title": "Extortion",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 308",
+      "verified_provision_text": "Penalizes intentionally putting any person in fear of any injury to that person or another, and thereby dishonestly inducing the person put in fear to deliver any property, valuable security, or anything signed or sealed which may be converted into a valuable security.",
+      "legacy_equivalents": ["IPC Section 383", "IPC Section 384"],
+      "transition_explanation": "Replaces IPC Sections 383–389 w.e.f. 2024-07-01.",
+      "keywords": ["extortion", "threat", "blackmail", "coercion", "digital arrest", "demand", "மிரட்டி பறித்தல்"],
+      "evidence_modalities": ["cdr", "bank", "document"],
+      "required_corroboration": [
+        "Recorded or documented threat/inducement causing fear of injury (calls, messages, documents)",
+        "Causal link between the threat and actual delivery or transfer of funds/property"
+      ]
+    },
+    {
+      "id": "BNS_2023:316",
+      "statute_code": "BNS_2023",
+      "section_number": "316",
+      "section_title": "Criminal breach of trust",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 316",
+      "verified_provision_text": "Applies where a person entrusted with property or dominion over property dishonestly misappropriates, converts to own use, or dishonestly uses/disposes of that property in violation of a legal direction or contract. Sub-sections (2) to (5) establish graded categories including agents, clerks, servants, and bankers.",
+      "legacy_equivalents": ["IPC Section 405", "IPC Section 406", "IPC Section 409"],
+      "transition_explanation": "Replaces IPC Sections 405–409 w.e.f. 2024-07-01.",
+      "keywords": ["breach of trust", "entrustment", "misappropriation", "agent", "mule", "நம்பிக்கை மோசடி"],
+      "evidence_modalities": ["bank", "document"],
+      "required_corroboration": [
+        "Written agreement, mandate, or proof of lawful entrustment/dominion prior to transfer",
+        "Evidence of dishonest misappropriation or unauthorized diversion in violation of the trust direction"
+      ]
+    },
+    {
+      "id": "BNS_2023:318",
+      "statute_code": "BNS_2023",
+      "section_number": "318",
+      "section_title": "Cheating",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 318",
+      "verified_provision_text": "Defines cheating as deceiving any person fraudulently or dishonestly to induce delivery or retention of property, or causing an act or omission resulting in harm. Sub-section (2) covers simple cheating, (3) cheating affecting an interest bound to protect, and (4) cheating and dishonestly inducing delivery of property or valuable security.",
+      "legacy_equivalents": ["IPC Section 415", "IPC Section 417", "IPC Section 418", "IPC Section 420"],
+      "transition_explanation": "Replaces IPC Sections 415, 417, 418, and 420 w.e.f. 2024-07-01. Sub-section 318(4) corresponds to legacy IPC 420.",
+      "keywords": ["cheating", "fraud", "deception", "upi", "bank", "transfer", "transaction", "420", "மோசடி", "வங்கி", "பரிவர்த்தனை"],
+      "evidence_modalities": ["bank", "cdr", "document"],
+      "required_corroboration": [
+        "Proof of dishonest or fraudulent representation/deception from complainant statement, messages, or documents",
+        "Verified linkage showing the beneficiary account holder or caller intended deception at inception"
+      ]
+    },
+    {
+      "id": "BNS_2023:319",
+      "statute_code": "BNS_2023",
+      "section_number": "319",
+      "section_title": "Cheating by personation",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 319",
+      "verified_provision_text": "Covers cheating by pretending to be some other person, knowingly substituting one person for another, or representing that one or another person is someone different from who they really are (whether real or imaginary).",
+      "legacy_equivalents": ["IPC Section 416", "IPC Section 419"],
+      "transition_explanation": "Replaces IPC Sections 416 and 419 w.e.f. 2024-07-01.",
+      "keywords": ["personation", "impersonation", "pretend", "fake identity", "identity", "ஆள்மாறாட்டம்", "போலி"],
+      "evidence_modalities": ["cdr", "caf", "ipdr", "document"],
+      "required_corroboration": [
+        "Evidence showing misrepresentation of identity (call audio, SMS/email headers, profile screenshots)",
+        "KYC / CAF attribution confirming who controlled the SIM, device, or account used for personation"
+      ]
+    },
+    {
+      "id": "BNS_2023:336",
+      "statute_code": "BNS_2023",
+      "section_number": "336",
+      "section_title": "Forgery",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 336",
+      "verified_provision_text": "Criminalizes making any false document or false electronic record (or part thereof) with intent to cause damage or injury, support a false claim/title, cause a person to part with property or enter a contract, or commit fraud. Sub-section (3) covers forgery committed for the purpose of cheating.",
+      "legacy_equivalents": ["IPC Section 463", "IPC Section 465", "IPC Section 468", "IPC Section 469"],
+      "transition_explanation": "Replaces IPC Sections 463, 465, 468, and 469 w.e.f. 2024-07-01, expressly covering false electronic records.",
+      "keywords": ["forgery", "false document", "false electronic record", "spoof", "kyc", "invoice", "போலி ஆவணம்"],
+      "evidence_modalities": ["document", "caf", "bank"],
+      "required_corroboration": [
+        "Forensic or institutional verification showing the document or electronic record was fabricated or altered",
+        "Evidence identifying the maker of the false document/electronic record and fraudulent intent"
+      ]
+    },
+    {
+      "id": "BNS_2023:340",
+      "statute_code": "BNS_2023",
+      "section_number": "340",
+      "section_title": "Forged document or electronic record and using it as genuine",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 340",
+      "verified_provision_text": "Defines a forged document or electronic record as one made wholly or in part by forgery, and provides that whoever fraudulently or dishonestly uses as genuine any document or electronic record which they know or have reason to believe to be forged shall be punished in the same manner as if they had forged it.",
+      "legacy_equivalents": ["IPC Section 471"],
+      "transition_explanation": "Replaces IPC Section 471 w.e.f. 2024-07-01.",
+      "keywords": ["forged document", "using as genuine", "submitted kyc", "fake receipt", "471"],
+      "evidence_modalities": ["document", "caf", "bank"],
+      "required_corroboration": [
+        "Proof that the electronic record or document is forged",
+        "Proof of submission/presentation as genuine and knowledge or reason to believe it was forged"
+      ]
+    },
+    {
+      "id": "BNS_2023:351",
+      "statute_code": "BNS_2023",
+      "section_number": "351",
+      "section_title": "Criminal intimidation",
+      "section_reference": "Bharatiya Nyaya Sanhita, 2023 — Section 351",
+      "verified_provision_text": "Applies when someone threatens another with injury to person, reputation, or property (or to any person in whom that person is interested) with intent to cause alarm or compel an act/omission. Sub-sections (2) and (3) grade punishment for general and grave threats.",
+      "legacy_equivalents": ["IPC Section 503", "IPC Section 506"],
+      "transition_explanation": "Replaces IPC Sections 503 and 506 w.e.f. 2024-07-01.",
+      "keywords": ["intimidation", "threaten", "alarm", "harass", "அச்சுறுத்தல்"],
+      "evidence_modalities": ["cdr", "document"],
+      "required_corroboration": [
+        "Direct threat content (transcripts, messages, call recordings) beyond mere call metadata",
+        "Statement establishing intent to cause alarm or compulsion"
+      ]
+    },
+    {
+      "id": "BNSS_2023:94",
+      "statute_code": "BNSS_2023",
+      "section_number": "94",
+      "section_title": "Summons to produce document or other thing",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 94",
+      "verified_provision_text": "Empowers a Court or any officer in charge of a police station to issue a summons or written order (including in electronic form) requiring production of any document, electronic communication (including communication devices likely to contain digital evidence), or other thing necessary or desirable for investigation, inquiry, trial, or proceeding.",
+      "legacy_equivalents": ["CrPC Section 91"],
+      "transition_explanation": "Replaces CrPC Section 91 w.e.f. 2024-07-01 and expressly covers electronic communication and communication devices.",
+      "keywords": ["summons", "notice", "produce", "cdr", "ipdr", "caf", "bank statement", "requisition", "நடவடிக்கை", "ஆவண கோரிக்கை"],
+      "evidence_modalities": ["cdr", "ipdr", "caf", "bank"],
+      "required_corroboration": [
+        "Written officer-in-charge/Court requisition specifying exact period, MSISDN/account/IP identifiers, and statutory purpose",
+        "Acknowledged custodian response and preservation chain for produced digital records"
+      ]
+    },
+    {
+      "id": "BNSS_2023:105",
+      "statute_code": "BNSS_2023",
+      "section_number": "105",
+      "section_title": "Recording of search and seizure through audio-video electronic means",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 105",
+      "verified_provision_text": "Requires the process of conducting search of a place or taking possession of any property, article, or thing (including preparation and signing of the witness seizure list) to be recorded through audio-video electronic means, preferably a mobile phone, and forwarded without delay to the competent Magistrate.",
+      "legacy_equivalents": [],
+      "transition_explanation": "New mandatory procedural safeguard introduced in BNSS 2023 w.e.f. 2024-07-01 (no direct CrPC 1973 equivalent).",
+      "keywords": ["search", "seizure", "audio-video", "device seizure", "panchnama", "mahazar", "பறிமுதல்"],
+      "evidence_modalities": ["document"],
+      "required_corroboration": [
+        "Audio-video recording file hash and timestamped log covering the search and seizure list signatures",
+        "Proof of timely forwarding of the recording to the jurisdictional Magistrate"
+      ]
+    },
+    {
+      "id": "BNSS_2023:106",
+      "statute_code": "BNSS_2023",
+      "section_number": "106",
+      "section_title": "Power of police officer to seize certain property",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 106",
+      "verified_provision_text": "Authorizes a police officer to seize any property alleged or suspected to have been stolen, or found under circumstances creating suspicion of the commission of an offence, subject to reporting to a superior officer / Magistrate in accordance with statutory procedure.",
+      "legacy_equivalents": ["CrPC Section 102"],
+      "transition_explanation": "Replaces CrPC Section 102 w.e.f. 2024-07-01; commonly referenced for bank account lien/freeze actions pending investigation.",
+      "keywords": ["seize", "freeze", "account freeze", "lien", "bank", "property", "முடக்கம்"],
+      "evidence_modalities": ["bank"],
+      "required_corroboration": [
+        "Bank trail linking suspected fraudulent credits/transfers to the specific account before requesting freeze/lien",
+        "Timely intimation to the jurisdictional Magistrate as required by procedure"
+      ]
+    },
+    {
+      "id": "BNSS_2023:107",
+      "statute_code": "BNSS_2023",
+      "section_number": "107",
+      "section_title": "Attachment, forfeiture or restoration of property",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 107",
+      "verified_provision_text": "Enables an investigating police officer, with prior approval of the Superintendent of Police or Commissioner of Police, to apply to the Court or Magistrate for attachment of property suspected to be proceeds of crime, subject to a 14-day show-cause notice and orders for forfeiture or restoration to victims.",
+      "legacy_equivalents": [],
+      "transition_explanation": "New proceeds-of-crime attachment and victim-restoration mechanism in BNSS 2023 w.e.f. 2024-07-01.",
+      "keywords": ["attachment", "forfeiture", "restoration", "proceeds of crime", "victim refund"],
+      "evidence_modalities": ["bank"],
+      "required_corroboration": [
+        "Prior approval in writing from the Superintendent of Police / Commissioner of Police",
+        "Documented financial trail identifying the property or funds as proceeds derived directly/indirectly from criminal activity"
+      ]
+    },
+    {
+      "id": "BNSS_2023:173",
+      "statute_code": "BNSS_2023",
+      "section_number": "173",
+      "section_title": "Information in cognizable cases",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 173",
+      "verified_provision_text": "Governs receipt and recording of information relating to cognizable offences (FIR), including information given by electronic communication (e-FIR) subject to signature within the statutory period, and preliminary inquiry provisions where applicable.",
+      "legacy_equivalents": ["CrPC Section 154"],
+      "transition_explanation": "Replaces CrPC Section 154 w.e.f. 2024-07-01, incorporating e-FIR provisions.",
+      "keywords": ["fir", "e-fir", "cognizable", "preliminary inquiry", "complaint", "முதல் தகவல் அறிக்கை"],
+      "evidence_modalities": ["document"],
+      "required_corroboration": [
+        "Signed complainant statement / signed e-FIR confirmation within the statutory timeline"
+      ]
+    },
+    {
+      "id": "BNSS_2023:179",
+      "statute_code": "BNSS_2023",
+      "section_number": "179",
+      "section_title": "Police officer's power to require attendance of witnesses",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 179",
+      "verified_provision_text": "Empowers an investigating police officer to require attendance by written order of persons acquainted with the facts of the case, with protective exclusions barring police-station summoning of women, children under 15, persons aged above 60, or persons with acute illness/physical disability.",
+      "legacy_equivalents": ["CrPC Section 160"],
+      "transition_explanation": "Replaces CrPC Section 160 w.e.f. 2024-07-01.",
+      "keywords": ["witness", "summon witness", "attendance", "சாட்சி"],
+      "evidence_modalities": ["caf", "bank", "document"],
+      "required_corroboration": [
+        "Identification of witnesses (e.g., CAF custodian, nodal officer, bank officer, or counterparty) and written order compliance"
+      ]
+    },
+    {
+      "id": "BNSS_2023:193",
+      "statute_code": "BNSS_2023",
+      "section_number": "193",
+      "section_title": "Report of police officer on completion of investigation",
+      "section_reference": "Bharatiya Nagarik Suraksha Sanhita, 2023 — Section 193",
+      "verified_provision_text": "Governs the police report forwarded to the Magistrate upon completion of investigation: (1) under Section 193(3)(i), the police report must include prescribed particulars including the sequence of custody in case of electronic device; (2) under Section 193(3)(ii), the police officer must inform the informant or victim of the progress of investigation within 90 days by any means including electronic communication; and (3) separately under Section 193(9), further investigation after forwarding a police report is permitted, provided that during trial it requires permission of the Court trying the case and must be completed within 90 days (extendable by the Court).",
+      "legacy_equivalents": ["CrPC Section 173"],
+      "transition_explanation": "Replaces CrPC Section 173 w.e.f. 2024-07-01, adding the specific police-report requirement to state sequence of custody in case of electronic device (s. 193(3)(i)), the 90-day progress communication to informant/victim (s. 193(3)(ii)), and the 90-day Court-permitted framework for further investigation during trial (s. 193(9)). Pending pre-2024-07-01 proceedings continue under CrPC 1973 per BNSS Section 531(2)(a).",
+      "keywords": ["chargesheet", "final report", "police report", "sequence of custody", "further investigation", "90 days", "குற்றப்பத்திரிகை"],
+      "evidence_modalities": ["cdr", "ipdr", "caf", "bank", "document"],
+      "required_corroboration": [
+        "Particulars of sequence of custody in case of any seized electronic device recorded in the Section 193(3)(i) police report, alongside applicable BSA Section 63 certificates",
+        "Record of 90-day investigation-progress communication to informant/victim under Section 193(3)(ii), and Trial Court permission before any post-commencement further investigation under Section 193(9)"
+      ]
+    },
+    {
+      "id": "BSA_2023:61",
+      "statute_code": "BSA_2023",
+      "section_number": "61",
+      "section_title": "Electronic or digital record",
+      "section_reference": "Bharatiya Sakshya Adhiniyam, 2023 — Section 61",
+      "verified_provision_text": "States that nothing in the Adhiniyam shall apply to deny the admissibility of an electronic or digital record in evidence solely on the ground that it is an electronic or digital record; subject to Section 63, such record has the same legal effect, validity, and enforceability as other documents.",
+      "legacy_equivalents": [],
+      "transition_explanation": "New explicit non-denial rule introduced in BSA 2023 w.e.f. 2024-07-01, operating alongside Section 63.",
+      "keywords": ["admissibility", "electronic record", "digital record", "மின்னணு சான்று"],
+      "evidence_modalities": ["cdr", "ipdr", "caf", "bank", "document"],
+      "required_corroboration": [
+        "Compliance with Section 63 BSA certification requirements when secondary/computer-output records are relied upon"
+      ]
+    },
+    {
+      "id": "BSA_2023:63",
+      "statute_code": "BSA_2023",
+      "section_number": "63",
+      "section_title": "Admissibility of electronic records",
+      "section_reference": "Bharatiya Sakshya Adhiniyam, 2023 — Section 63",
+      "verified_provision_text": "Deems information contained in an electronic record produced by a computer or communication device (computer output) to be a document admissible without further proof of the original when statutory operational conditions under sub-section (2) are met and a mandatory certificate under sub-section (4) and the Schedule — including the file hash value and required custodian/expert particulars — is submitted.",
+      "legacy_equivalents": ["Indian Evidence Act Section 65B"],
+      "transition_explanation": "Replaces Indian Evidence Act Section 65B w.e.f. 2024-07-01 and adds explicit statutory Schedule requirements including cryptographic hash value disclosure.",
+      "keywords": ["63", "65b", "certificate", "hash", "sha-256", "admissibility", "electronic evidence", "cdr", "ipdr", "bank statement", "சான்றிதழ்", "மின்னணு"],
+      "evidence_modalities": ["cdr", "ipdr", "caf", "bank", "document"],
+      "required_corroboration": [
+        "Original SHA-256 hash value recorded at intake without modification of raw files",
+        "Signed Section 63(4) BSA certificate (custodian / nodal officer / forensic examiner parts as applicable) for each electronic output"
+      ]
+    },
+    {
+      "id": "IT_ACT_2000:43",
+      "statute_code": "IT_ACT_2000",
+      "section_number": "43",
+      "section_title": "Penalty and compensation for damage to computer, computer system, etc.",
+      "section_reference": "Information Technology Act, 2000 — Section 43",
+      "verified_provision_text": "CIVIL CONTRAVENTION AND COMPENSATION PROVISION (NOT A STANDALONE CRIMINAL OFFENCE): Establishes civil liability to pay damages by way of compensation (adjudicated under Section 46, not a criminal offence by itself unless committed dishonestly or fraudulently so as to attract Section 66) where any person without permission of the owner or person in charge accesses a computer/computer system/network, downloads/copies/extracts data, introduces computer contaminants/viruses, damages/disrupts systems, denies authorized access, or tampers with computer accounts.",
+      "legacy_equivalents": [],
+      "transition_explanation": null,
+      "keywords": ["unauthorized access", "hacking", "data extraction", "disruption", "computer system"],
+      "evidence_modalities": ["ipdr", "document"],
+      "required_corroboration": [
+        "Server/IPDR access logs proving lack of authorization from the system owner",
+        "Technical evidence linking the source IP/session to the unauthorized act"
+      ]
+    },
+    {
+      "id": "IT_ACT_2000:66",
+      "statute_code": "IT_ACT_2000",
+      "section_number": "66",
+      "section_title": "Computer related offences",
+      "section_reference": "Information Technology Act, 2000 — Section 66",
+      "verified_provision_text": "Makes any act referred to in Section 43 a criminal offence if done dishonestly or fraudulently, punishable with imprisonment up to three years, or with fine up to five lakh rupees, or both.",
+      "legacy_equivalents": [],
+      "transition_explanation": null,
+      "keywords": ["computer offence", "dishonestly", "hacking", "unauthorized login", "ipdr", "கணினி குற்றம்"],
+      "evidence_modalities": ["ipdr", "document"],
+      "required_corroboration": [
+        "Evidence of unauthorized computer act under Section 43 plus facts establishing dishonest or fraudulent intent",
+        "Subscriber attribution for the IP address / NAT port / session timestamp (accounting for CGNAT)"
+      ]
+    },
+    {
+      "id": "IT_ACT_2000:66C",
+      "statute_code": "IT_ACT_2000",
+      "section_number": "66C",
+      "section_title": "Punishment for identity theft",
+      "section_reference": "Information Technology Act, 2000 — Section 66C",
+      "verified_provision_text": "Penalizes anyone who, fraudulently or dishonestly, makes use of the electronic signature, password, or any other unique identification feature of any other person, with imprisonment up to three years and fine up to one lakh rupees.",
+      "legacy_equivalents": [],
+      "transition_explanation": null,
+      "keywords": ["66c", "identity theft", "password", "otp", "electronic signature", "kyc", "imei", "imsi", "அடையாள திருட்டு"],
+      "evidence_modalities": ["caf", "ipdr", "bank", "document"],
+      "required_corroboration": [
+        "Evidence demonstrating fraudulent/dishonest use of another person's password, electronic signature, or unique identifier",
+        "CAF/IPDR/bank logs distinguishing victim credential compromise from third-party use"
+      ]
+    },
+    {
+      "id": "IT_ACT_2000:66D",
+      "statute_code": "IT_ACT_2000",
+      "section_number": "66D",
+      "section_title": "Punishment for cheating by personation by using computer resource",
+      "section_reference": "Information Technology Act, 2000 — Section 66D",
+      "verified_provision_text": "Penalizes anyone who, by means of any communication device or computer resource, cheats by personating, with imprisonment up to three years and fine up to one lakh rupees.",
+      "legacy_equivalents": [],
+      "transition_explanation": null,
+      "keywords": ["66d", "personation", "communication device", "computer resource", "phishing", "spoofing", "online impersonation", "cyber fraud", "ஆள்மாறாட்டம்"],
+      "evidence_modalities": ["cdr", "ipdr", "caf", "bank", "document"],
+      "required_corroboration": [
+        "Proof of use of a communication device or computer resource (phone, VoIP, email, web platform) to cheat by personation",
+        "Attribution of the device/SIM/IP session and deceptive representation inducing victim action"
+      ]
+    },
+    {
+      "id": "IT_ACT_2000:69",
+      "statute_code": "IT_ACT_2000",
+      "section_number": "69",
+      "section_title": "Power to issue directions for interception or monitoring or decryption of any information through any computer resource",
+      "section_reference": "Information Technology Act, 2000 — Section 69",
+      "verified_provision_text": "GOVERNMENT-AUTHORISED INTERCEPTION / MONITORING / DECRYPTION POWER (NOT A GENERAL POLICE POWER): Empowers ONLY the Central Government or State Government (or an officer specially authorised by it) — when satisfied it is necessary or expedient in the interest of sovereignty or integrity of India, defence of India, security of the State, friendly relations with foreign States, public order, preventing incitement to any cognizable offence relating to the above, or for investigation of any offence — to issue written reasoned directions for interception, monitoring, or decryption, subject to mandatory safeguards under the IT (Procedure and Safeguards for Interception, Monitoring and Decryption of Information) Rules, 2009 and competent authority/Review Committee oversight. An investigating officer cannot exercise Section 69 independently without prior written government authorisation.",
+      "legacy_equivalents": [],
+      "transition_explanation": null,
+      "keywords": ["interception", "monitoring", "decryption", "lawful intercept"],
+      "evidence_modalities": ["ipdr", "cdr"],
+      "required_corroboration": [
+        "Competent authority sanction order under IT Act Section 69 and IT Procedure and Safeguards Rules prior to interception/decryption"
+      ]
+    }
+  ]
+}

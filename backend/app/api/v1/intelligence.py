@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.ai.chat_service import ask_investigation_chat
+from app.ai.legal_service import answer_legal_assistance_query
 from app.ai.local_llm import inspect_local_model_status, resolve_effective_model_settings
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
@@ -26,6 +27,8 @@ from app.schemas.intelligence import (
     IntelligenceOverviewResponse,
     InvestigationChatRequest,
     InvestigationChatResponse,
+    LegalAssistanceRequest,
+    LegalAssistanceResponse,
     InvestigationGuidanceResponse,
     LocalModelStatusResponse,
     RelationshipGraphResponse,
@@ -160,6 +163,28 @@ def post_investigation_chat(
 ) -> InvestigationChatResponse:
     officer, _ = auth_ctx
     return ask_investigation_chat(
+        db,
+        case_id=case_id,
+        officer=officer,
+        question=payload.question,
+        language=payload.language,
+        require_llm_narrative=payload.require_llm_narrative,
+        settings=settings,
+    )
+
+
+@router.post("/legal-assistance", response_model=LegalAssistanceResponse)
+def post_legal_assistance(
+    case_id: uuid.UUID,
+    payload: LegalAssistanceRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INVESTIGATION_CHAT)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> LegalAssistanceResponse:
+    officer, _ = auth_ctx
+    return answer_legal_assistance_query(
         db,
         case_id=case_id,
         officer=officer,

@@ -330,6 +330,108 @@ describe("Milestone 5 IntelligenceWorkspaceView", () => {
         );
       }
       if (url.includes("/intelligence/chat") && method === "POST") {
+        const body = init?.body ? JSON.parse(String(init.body)) : {};
+        const question = String(body.question ?? "");
+        if (question.toLowerCase().includes("bns")) {
+          messages.push(
+            {
+              id: "msg-u-legal",
+              case_id: "case-m5",
+              user_id: "io-1",
+              role: "user",
+              content: question,
+              language: "en",
+              source_refs_json: null,
+              created_at: "2026-12-09T10:03:00Z",
+            },
+            {
+              id: "msg-a-legal",
+              case_id: "case-m5",
+              user_id: "io-1",
+              role: "assistant",
+              content: "Advisory legal reference for BNS Section 318.",
+              language: "en",
+              source_refs_json: [{ raw_reference: "bank.csv:row:4" }],
+              created_at: "2026-12-09T10:03:01Z",
+            },
+          );
+          return new Response(
+            JSON.stringify({
+              case_id: "case-m5",
+              crime_number: "FIR-2026-501",
+              user_message_id: "msg-u-legal",
+              assistant_message_id: "msg-a-legal",
+              detected_language: "en",
+              answer: "Advisory legal reference for BNS Section 318.",
+              evidence_facts: ["bank.csv:row:4: DR INR 25000.00"],
+              analytical_indicators: [],
+              hypotheses_and_gaps: [],
+              citations: [],
+              unsupported_or_insufficient: false,
+              prompt_injection_blocked: false,
+              model_status: {
+                offline_only: true,
+                local_ai_backend: "llama_cpp",
+                active_model_filename: "qwen2.5-7b-instruct-q4_k_m.gguf",
+                model_file_present: false,
+                runtime_installed: false,
+                llm_available: false,
+                model_sha256: null,
+                status_message: "Deterministic mode.",
+              },
+              model_metadata: { llm_used: false },
+              legal_assistance: {
+                case_id: "case-m5",
+                crime_number: "FIR-2026-501",
+                detected_language: "en",
+                legal_source_available: true,
+                refusal_or_verification_required: false,
+                unverified_or_missing_sections: [],
+                mandatory_disclaimer:
+                  "Advisory only — non-binding statutory reference. Verify with official Gazette texts.",
+                legal_provisions: [
+                  {
+                    statute_code: "BNS",
+                    statute_title: "Bharatiya Nyaya Sanhita, 2023",
+                    act_number: "Act No. 45 of 2023",
+                    section_number: "318",
+                    section_title: "Cheating",
+                    section_reference: "Section 318, Bharatiya Nyaya Sanhita, 2023",
+                    issuing_authority: "Parliament of India",
+                    publication_version_date: "2023-12-25",
+                    effective_date: "2024-07-01",
+                    source_title: "Bharatiya Nyaya Sanhita, 2023 (India Code)",
+                    verified_provision_text:
+                      "Whoever, by deceiving any person, fraudulently or dishonestly induces...",
+                    legacy_equivalents: ["IPC Section 415", "IPC Section 420"],
+                    transition_explanation:
+                      "Replaces IPC Section 415/420 for offences committed on or after 2024-07-01.",
+                  },
+                ],
+                evidence_identified: ["bank.csv:row:4: DR INR 25000.00"],
+                possible_relevance: ["May relate to dishonest inducement / financial transfer."],
+                missing_information: ["Complainant statement on deception not yet uploaded."],
+                ai_commentary: null,
+                citations: [],
+                answer: "Advisory legal reference for BNS Section 318.",
+                prompt_injection_blocked: false,
+                model_status: {
+                  offline_only: true,
+                  local_ai_backend: "llama_cpp",
+                  active_model_filename: "qwen2.5-7b-instruct-q4_k_m.gguf",
+                  model_file_present: false,
+                  runtime_installed: false,
+                  llm_available: false,
+                  model_sha256: null,
+                  status_message: "Deterministic mode.",
+                },
+                model_metadata: { llm_used: false },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+
         messages.push(
           {
             id: "msg-u",
@@ -437,6 +539,17 @@ describe("Milestone 5 IntelligenceWorkspaceView", () => {
     expect(
       await screen.findByText(/நேரடி சான்று உண்மைகள்: 9123456789/i),
     ).toBeInTheDocument();
+    expect(screen.queryByTestId("legal-assistance-panel")).not.toBeInTheDocument();
+
+    // Test explicit legal query renders Advisory Legal Reference panel
+    fireEvent.change(input, {
+      target: { value: "Which BNS section applies to this cheating case?" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Ask Assistant/i }));
+    const legalPanel = await screen.findByTestId("legal-assistance-panel");
+    expect(legalPanel).toHaveTextContent(/Advisory only — non-binding statutory reference/i);
+    expect(legalPanel).toHaveTextContent(/Section 318, Bharatiya Nyaya Sanhita, 2023/i);
+    expect(legalPanel).toHaveTextContent(/IPC Section 415; IPC Section 420/i);
 
     // Switch to Summary & Guidance tab
     fireEvent.click(screen.getByRole("button", { name: /Summary & Guidance/i }));

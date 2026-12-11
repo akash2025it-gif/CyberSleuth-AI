@@ -12,6 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.context_compaction_service import build_rolling_conversation_context
+from app.ai.legal_service import (
+    answer_legal_assistance_query,
+    is_explicit_legal_request,
+)
 from app.ai.local_llm import (
     inspect_local_model_status,
     resolve_effective_model_settings,
@@ -273,6 +277,70 @@ def ask_investigation_chat(
         if key not in seen_cit_keys:
             seen_cit_keys.add(key)
             citations.append(c)
+
+    if is_explicit_legal_request(clean_question):
+        legal_res = answer_legal_assistance_query(
+            db,
+            case_id=case.id,
+            officer=officer,
+            question=clean_question,
+            language=language,
+            require_llm_narrative=require_llm_narrative,
+            settings=settings,
+        )
+        assistant_msg = add_case_conversation_message(
+            db,
+            case_id=case.id,
+            officer=officer,
+            role=ConversationRole.ASSISTANT,
+            content=legal_res.answer,
+            language=legal_res.detected_language,
+            source_refs=[c.model_dump() for c in legal_res.citations] or None,
+            model_metadata=legal_res.model_metadata,
+        )
+        build_rolling_conversation_context(
+            db,
+            case_id=case.id,
+            officer=officer,
+            settings=settings,
+        )
+        append_audit_log(
+            db,
+            actor_id=officer.id,
+            actor_username=officer.username,
+            actor_role=officer.role,
+            action="INVESTIGATION_CHAT_QUERY",
+            resource_type="investigation_chat",
+            resource_id=str(assistant_msg.id),
+            case_id=case.id,
+            outcome="refused" if legal_res.refusal_or_verification_required else "success",
+            details={
+                "detected_language": legal_res.detected_language,
+                "legal_assistance_triggered": True,
+                "citations_count": len(legal_res.citations),
+                "unsupported_or_insufficient": legal_res.refusal_or_verification_required,
+                "prompt_injection_blocked": legal_res.prompt_injection_blocked,
+                "llm_used": bool(legal_res.model_metadata.get("llm_used")),
+            },
+        )
+        db.commit()
+        return InvestigationChatResponse(
+            case_id=case.id,
+            crime_number=case.crime_number,
+            user_message_id=user_msg.id,
+            assistant_message_id=assistant_msg.id,
+            detected_language=legal_res.detected_language,
+            answer=legal_res.answer,
+            evidence_facts=legal_res.evidence_identified,
+            analytical_indicators=legal_res.possible_relevance,
+            hypotheses_and_gaps=[*legal_res.missing_information, legal_res.mandatory_disclaimer],
+            citations=legal_res.citations,
+            unsupported_or_insufficient=legal_res.refusal_or_verification_required,
+            prompt_injection_blocked=legal_res.prompt_injection_blocked,
+            model_status=legal_res.model_status,
+            model_metadata=legal_res.model_metadata,
+            legal_assistance=legal_res,
+        )
 
     if total_parsed == 0:
         unsupported = True

@@ -33,6 +33,7 @@ import type {
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
+  LegalAssistanceResponse,
   LocalModelStatusResponse,
   RelationshipGraphResponse,
 } from "../types/intelligence";
@@ -649,6 +650,25 @@ export function sendInvestigationChatApi(
 ): Promise<InvestigationChatResponse> {
   return requestJson<InvestigationChatResponse>(
     `/api/v1/cases/${caseId}/intelligence/chat`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function sendLegalAssistanceApi(
+  token: string,
+  caseId: string,
+  payload: {
+    question: string;
+    language?: "auto" | "en" | "ta" | "mixed";
+    require_llm_narrative?: boolean;
+  },
+): Promise<LegalAssistanceResponse> {
+  return requestJson<LegalAssistanceResponse>(
+    `/api/v1/cases/${caseId}/intelligence/legal-assistance`,
     {
       method: "POST",
       token,

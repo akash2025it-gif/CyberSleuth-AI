@@ -185,6 +185,49 @@ export interface LocalModelStatusResponse {
   status_message: string;
 }
 
+export interface VerifiedLegalProvisionItem {
+  statute_code: string;
+  statute_title: string;
+  act_number: string;
+  section_number: string;
+  section_title: string;
+  section_reference: string;
+  issuing_authority: string;
+  enacting_authority?: string;
+  administering_ministry?: string;
+  gazette_publisher?: string;
+  source_publisher?: string;
+  publication_version_date: string;
+  commencement_date?: string;
+  effective_date: string;
+  verified_as_of_date?: string;
+  amendment_status?: string;
+  source_title: string;
+  verified_provision_text: string;
+  legacy_equivalents: string[];
+  transition_explanation: string | null;
+}
+
+export interface LegalAssistanceResponse {
+  case_id: string;
+  crime_number: string;
+  detected_language: "en" | "ta" | "mixed";
+  legal_source_available: boolean;
+  refusal_or_verification_required: boolean;
+  unverified_or_missing_sections: string[];
+  mandatory_disclaimer: string;
+  legal_provisions: VerifiedLegalProvisionItem[];
+  evidence_identified: string[];
+  possible_relevance: string[];
+  missing_information: string[];
+  ai_commentary: string | null;
+  citations: SourceCitationItem[];
+  answer: string;
+  prompt_injection_blocked: boolean;
+  model_status: LocalModelStatusResponse;
+  model_metadata: Record<string, unknown>;
+}
+
 export interface InvestigationChatResponse {
   case_id: string;
   crime_number: string;
@@ -200,6 +243,7 @@ export interface InvestigationChatResponse {
   prompt_injection_blocked: boolean;
   model_status: LocalModelStatusResponse;
   model_metadata: Record<string, unknown>;
+  legal_assistance?: LegalAssistanceResponse | null;
 }
 
 export type TimelineEvidenceType = "cdr" | "ipdr" | "bank";
