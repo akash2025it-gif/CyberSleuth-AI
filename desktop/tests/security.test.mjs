@@ -14,6 +14,8 @@ test("Electron main process preserves strict security configuration", () => {
   assert.match(mainDist, /webSecurity:\s*true/);
   assert.match(mainDist, /setWindowOpenHandler/);
   assert.match(mainDist, /will-navigate/);
+  assert.match(mainDist, /onBeforeRequest/);
+  assert.match(mainDist, /isAllowedLocalUrl/);
 });
 
 test("Electron binary and preload script are present and expose typed bridge", () => {

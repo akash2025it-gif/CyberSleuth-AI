@@ -81,9 +81,9 @@ Administrators have dedicated access to user management, local model configurati
 
 ## Application architecture
 
-- **Desktop (`desktop/`)**: Electron shell with TypeScript main/preload scripts, `contextIsolation: true`, `nodeIntegration: false`, and restricted navigation.
+- **Desktop (`desktop/`)**: Electron shell with TypeScript main/preload scripts, `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, navigation restrictions, and `webRequest.onBeforeRequest` offline network isolation (allowing only `file://`, `devtools://`, `data:`, `blob:`, and local `127.0.0.1` / `localhost` traffic). In packaged builds, Electron checks for a local backend runtime to start and shuts down spawned processes on exit.
 - **Frontend (`frontend/`)**: React, TypeScript, Vite, and Tailwind CSS workstation UI with role-specific navigation for Investigating Officers and Administrators.
-- **Backend (`backend/`)**: FastAPI REST API, SQLAlchemy 2.0 ORM, Alembic migrations (`0001` through `0006`), and modular services for auth/RBAC, cases, evidence scanning/parsing/OCR, intelligence/graph/timeline, local AI/legal retrieval, document generation, and audit logging.
+- **Backend (`backend/`)**: FastAPI REST API with startup recovery for interrupted `RUNNING` evidence-processing jobs, SQLAlchemy 2.0 ORM, Alembic migrations (`0001` through `0006`), and modular services for auth/RBAC, cases, evidence scanning/parsing/OCR, intelligence/graph/timeline, local AI/legal retrieval, document generation, and audit logging.
 - **Database**: Designed for local PostgreSQL 16 (with SQLite compatibility for isolated automated testing).
 
 ## Technology stack
@@ -171,30 +171,39 @@ npm.cmd test
 npm.cmd run build
 ```
 
-### 4. Desktop (Electron) build and launch
+### 4. Desktop (Electron) build, packaging, and launch
 
 ```powershell
 cd desktop
 npm.cmd install
 npm.cmd run build
-npm.cmd test
+node --test tests/security.test.mjs
+npm.cmd run package:unpacked
 npm.cmd start
 ```
 
+`npm.cmd run package:unpacked` stages an unpacked Electron + compiled frontend bundle in `desktop/release/CyberSleuthAI-win32-unpacked/` (requiring a provisioned local backend and PostgreSQL 16 instance on the workstation).
+
 ## Testing and verification
 
-Latest verified automated suite results (after Milestone 7):
+Latest verified automated suite results (after Milestone 8):
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend (`pytest`) | `cd backend; .\.venv\Scripts\python.exe -m pytest -v` | **49 passed, 0 failed** |
+| Backend (`pytest`) | `cd backend; .\.venv\Scripts\python.exe -m pytest -v -s` | **53 passed, 0 failed** (`48.46s`) |
 | Frontend (`vitest` + `tsc` + `vite build`) | `cd frontend; npm.cmd run build; npm.cmd test` | **Build exited 0; 7 test files / 16 tests passed** |
-| Desktop (`tsc` + `node --test`) | `cd desktop; npm.cmd run build; node --test tests/security.test.mjs` | **Build exited 0; 2 passed, 0 failed** |
-| Electron E2E workflows | Live Electron + local FastAPI verification across M3–M7 | **Verified** (reports generation, hash-chain verification, CSV/JSON audit export) |
+| Desktop (`tsc` + `node --test` + unpacked bundle) | `cd desktop; npm.cmd run package:unpacked; node --test tests/security.test.mjs` | **Build & bundle exited 0; 2 passed, 0 failed** |
+| Packaged Electron E2E | Unpacked `frontend/dist` + `preload.js` with `webRequest` isolation against local FastAPI | **Verified (`PACKAGED_RELEASE_E2E_OK`)**: external requests blocked, login, case, scan/parse, grounded chat, PDF report, and Admin audit verify/export |
+
+**Measured 100,000-row CDR & recovery benchmarks:**
+- **100,000-row CDR CSV ingestion**: `4.19s` (`0` rejected rows, duplicate-free job resumption to `100,001` rows).
+- **100,000-row CDR ingestion with `tracemalloc` profiling**: `17.78s`, **`19.58 MiB` peak Python heap**, plus crash-restart `RUNNING` → `INTERRUPTED` job recovery and duplicate-free resume.
+- **Offline & DDL checks**: Zero cloud AI SDKs or external AI endpoints in `backend/app` and `frontend/src`; Alembic `0001`→`0006` offline PostgreSQL DDL generates cleanly including `trg_audit_logs_append_only` and `generated_documents`.
 
 ## Known limitations and environment compatibility
 
+- **Unpacked Electron Bundle Scope**: `desktop/release/CyberSleuthAI-win32-unpacked/` is an Electron + compiled frontend bundle only and is **not** a self-contained clean-machine installer. It does not embed a Python 3.12 runtime, backend dependencies, or PostgreSQL 16, and no NSIS `.exe` installer (`electron-builder`) is included yet.
 - **Test vs. Target Runtime**: Automated backend tests and Alembic offline PostgreSQL DDL checks were executed on **Python 3.15.0** with **in-memory/temporary SQLite**. Live **PostgreSQL 16** migration execution (including database `UPDATE`/`DELETE` triggers on `audit_logs`) and **Python 3.12** runtime execution have not yet been verified on this host.
-- **Local AI & OCR Components**: Live `.gguf` neural inference via `llama-cpp-python` and live Tesseract OCR execution depend on installing those local binaries/weights on the target workstation; automated tests exercise GGUF validation, runtime fallback/error handling, and OCR confidence/review workflows using fixtures/mocks.
+- **Local AI & OCR Components**: Optional `.gguf` neural inference (`llama-cpp-python` + `.gguf` weights) and Tesseract OCR binaries are not bundled; live execution depends on installing those local components on the target workstation.
 - **Checksums vs. Digital Signatures**: File and audit integrity controls use SHA-256 digests and sequential SHA-256 hash chaining to detect tampering, not asymmetric PKI digital signatures.
 - **No External Access**: CyberSleuth AI never connects to cloud AI APIs, external legal services, SMTP mail servers, or government/police databases.

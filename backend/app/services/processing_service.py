@@ -937,3 +937,27 @@ def query_parsed_records(
         .all()
     )
     return total, rows
+
+
+def recover_interrupted_jobs_on_startup(db: Session) -> int:
+    """Mark any orphaned RUNNING processing jobs as INTERRUPTED after a crash/restart."""
+    stale_jobs = list(
+        db.execute(
+            select(EvidenceProcessingJob).where(
+                EvidenceProcessingJob.status == ProcessingJobStatus.RUNNING.value
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not stale_jobs:
+        return 0
+    now = datetime.now(timezone.utc)
+    for job in stale_jobs:
+        job.status = ProcessingJobStatus.INTERRUPTED.value
+        job.last_error = (
+            "Interrupted by application restart before batch completion; safe to resume without duplicating committed records."
+        )
+        job.updated_at = now
+    db.commit()
+    return len(stale_jobs)
