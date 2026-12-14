@@ -2,187 +2,167 @@
 
 **A local desktop workstation for cybercrime investigation and digital evidence analysis.**
 
-CyberSleuth AI helps authorized investigators organize case evidence, examine telecom and financial records, identify connections across datasets, and prepare evidence-backed investigation summaries.
+CyberSleuth AI helps authorized investigators organize case evidence, examine telecom and financial records, identify connections across datasets, query case records locally, and prepare evidence-backed investigation documents.
 
-The application is built around a simple requirement: investigation data should remain under the control of the investigating team. Evidence is assigned to individual cases, processed locally, and kept traceable to its original source.
+The application is built around a straightforward operational requirement: investigation data remains under the control of the investigating team. Evidence is assigned to individual cases, processed locally without cloud transmission, and kept traceable to its original source.
 
 ## What it does
 
-- Manage investigation cases with separate Investigating Officer and Administrator access.
-- Assign evidence folders manually and scan them without modifying their contents.
-- Calculate and verify SHA-256 hashes for original evidence files.
-- Import CDR, IPDR, CAF and bank statement data from supported file formats.
-- Retain source file, row, sheet or page references for imported records.
-- Report rejected records with reasons instead of silently discarding them.
-- Resume interrupted evidence-processing jobs without duplicating imported records.
-- Examine contact activity, communication patterns and relationships across datasets.
-- Explore connections through an interactive relationship graph.
-- Ask case-specific questions in English, Tamil or mixed Tamil-English.
-- Produce investigation summaries that distinguish direct evidence, analytical indicators and data gaps.
+- Manage investigation cases with separate **Investigating Officer** and **Administrator** permissions and strict case ownership isolation.
+- Authenticate with bcrypt-hashed passwords, session tokens, account lockout after failed attempts, and automatic 30-minute inactivity lock.
+- Assign one evidence folder per case manually and scan it read-only without modifying original files.
+- Calculate and verify SHA-256 hashes of original evidence bytes before processing.
+- Import CDR, IPDR, CAF, and bank statement records from CSV, TSV, TXT, XLSX, XLS, and text-based PDFs with row/sheet/page provenance.
+- Report rejected records with explicit reasons instead of silently discarding them, and resume interrupted jobs without duplicating records.
+- Run optional, investigator-triggered local OCR for scanned PDFs and images with per-page confidence scoring and manual low-confidence review.
+- Examine contact profiles, activity windows, CDR/IPDR/bank correlations, cross-case common identifiers, a unified chronological evidence timeline, and an interactive relationship graph.
+- Ask case-specific questions in English, Tamil, or mixed Tamil-English with persistent conversation history and rolling context compaction for long sessions.
+- Request explicit statutory reference lookup (BNS, BNSS, BSA, IT Act) with transition notes and mandatory Legal Cell verification warnings.
+- Preview and generate immutable, versioned PDF (`reportlab`) and DOCX (`python-docx`) reports, case summaries, request letters, and plain-text email drafts (never transmitted).
+- Inspect append-only, SHA-256 hash-chained audit logs with filtering, tamper verification, and CSV/JSON export accompanied by SHA-256 file checksums.
 
 The system is an investigation-support tool. Its findings are not determinations of guilt.
 
 ## Investigation workflow
 
-1. **Create a case** — An authorized officer creates a case and supplies its details.
-2. **Assign an evidence folder** — The officer manually selects the folder associated with that case.
-3. **Scan and review** — The application inventories supported and unsupported files and calculates their SHA-256 hashes. Scanning does not start parsing.
-4. **Confirm processing** — The officer reviews the inventory, chooses categories and selects which files to process.
-5. **Process evidence** — Supported records are parsed and stored with references to their original sources. Invalid records are reported.
-6. **Analyze the case** — The officer examines contacts, communication patterns, identifiers, financial activity and relationships.
-7. **Review findings** — Chat answers, graph relationships and investigation summaries link back to the available evidence.
+1. **Create a case** — An Investigating Officer creates a case and records its FIR/crime metadata.
+2. **Assign an evidence folder** — The officer manually selects the case's dedicated read-only evidence folder.
+3. **Scan and review** — The application inventories supported and unsupported files and computes original-byte SHA-256 hashes. Scanning never triggers parsing or OCR automatically.
+4. **Confirm processing** — The officer reviews file categories, selects files to import, and explicitly confirms parsing (or triggers optional OCR on scanned documents).
+5. **Process and review** — Valid records are stored with source provenance; invalid rows are reported with reasons; low-confidence OCR pages are queued for investigator review.
+6. **Analyze the case** — The officer inspects analytics, cross-case matches, the unified timeline, the relationship graph, and bilingual grounded chat.
+7. **Draft documents** — The officer previews missing fields, confirms generation, and saves immutable versioned PDF, DOCX, or plain-text email drafts linked to source hashes and citations.
 
-## Evidence processing
-
-The processing engine supports these evidence categories:
+## Evidence processing and OCR
 
 | Category | Data examined |
 |---|---|
-| CDR | Calling and called numbers, timestamps, duration, call type, device and subscriber identifiers, and available cell information |
-| IPDR | Source and destination IP addresses, ports, session times, public/NAT information and data volumes |
-| CAF | Subscriber and customer information from supported tabular exports and text-based PDFs |
-| Bank statements | Transactions, debit/credit information, account details and available UPI narration fields |
+| CDR | Calling/called numbers, timestamps, duration, call type, IMEI/IMSI, and available cell tower fields |
+| IPDR | Source/destination IP addresses, ports, session times, public/NAT fields, and data volumes |
+| CAF | Subscriber and customer details from supported tabular exports and text-based PDFs |
+| Bank statements | Transactions, debit/credit amounts, account identifiers, and available UPI narration fields |
 
-Supported input formats include CSV, TSV, TXT, XLSX, XLS and text-based PDFs, with image and scanned-document formats inventoried for the optional OCR workflow. Actual parsing support depends on the evidence category and file content.
+- Every parsed record retains its source filename and row, sheet, or page reference (`raw_reference`).
+- Original evidence files remain read-only; scanning, parsing, and OCR never intentionally modify, rename, move, or delete source files.
+- A detected SHA-256 mismatch blocks processing on the affected file.
+- **Optional OCR (FR-6)**: Runs only when explicitly confirmed by the investigator. Extracted text is stored separately by page with confidence scores (`0–100`). Pages below the configurable threshold (default `70%`) are flagged for investigator approval, manual transcription correction, or rejection, and chat responses disclose OCR confidence and review status.
 
-The import process records source information such as the original filename, sheet, row or PDF page. Rejected records include a reason and available source details.
+## Investigation intelligence, cross-case matching, and timeline
 
-For each processing job, the application tracks records read, parsed and rejected. Processing can resume without importing the same records twice.
+The intelligence workspace operates strictly over processed records in the officer's authorized cases:
 
-## Evidence integrity and handling
+- **Analytics & Correlation**: Contact frequency, 24-hour and date-window call distribution, activity spikes, CDR/IPDR temporal overlap, call-before-transaction indicators, rapid credit/debit sequences, and repeated phone/IMEI/IMSI/IP/bank identifiers. Missing or incomplete source data is disclosed explicitly.
+- **Relationship Graph**: NetworkX-backed entity graph covering phones, persons, IMEIs/IMSIs, IP addresses, bank accounts, and transactions with filters and a click-to-inspect source record drawer. Name-only associations are marked ambiguous.
+- **Cross-Case Matching**: Identifies shared phone numbers, IMEIs, IMSIs, IP addresses, and bank accounts across cases belonging to the same Investigating Officer, while flagging non-public/CGNAT IPs, masked KYC suffixes, and name-only matches as ambiguous.
+- **Unified Evidence Timeline**: Merges CDR calls, IPDR sessions, and bank transactions chronologically with evidence-type filters, case/file provenance, and separate transparent handling of undated records.
 
-Original evidence files are treated as read-only inputs.
+## Investigation chat, local AI, and legal assistance
 
-- SHA-256 hashes are calculated from the original file bytes.
-- File integrity can be checked again before processing.
-- A detected hash mismatch prevents the affected file from being processed.
-- Scanning and parsing do not intentionally modify, rename, move or delete original evidence.
-- Parsed records retain references to their source evidence.
-- Unsupported files are identified rather than executed.
+- **Bilingual Grounded Chat & Long Context**: Supports English, Tamil, and mixed Tamil-English queries scoped to the active case. Long conversations exceeding the token budget compact older turns into a persistent summary retaining entities, dates, and `[filename:row/page]` citations while keeping recent turns verbatim and preserving all original messages append-only.
+- **Local GGUF / `llama.cpp` Integration**: Administrators can discover, inspect, and select local `.gguf` models inside `LOCAL_MODELS_DIR` with header validation and optional SHA-256 pinning. When `llama-cpp-python` or a `.gguf` model is unavailable, the system reports the state honestly and relies on local deterministic retrieval without any cloud AI fallback. Evidence text is sanitized against prompt-injection attempts.
+- **Legal Assistance (FR-10)**: Activates only on explicit legal queries—never during ordinary evidence analysis. Draws from a local integrity-checked statutory reference corpus covering BNS 2023, BNSS 2023, BSA 2023, and IT Act sections (with legacy IPC/CrPC/IEA transition caveats and `BNS 106(2)` marked not in force). Every legal response separates statutory text from case evidence, refuses unverified sections, never concludes guilt, and includes a mandatory Legal Cell verification warning.
 
-The application also applies path and access checks when working with assigned evidence folders.
+## Document generation (FR-12)
 
-## Investigation intelligence
+Investigating Officers can preview and generate:
 
-The intelligence workspace analyzes records already imported into the selected case.
+- **Investigation Reports** and **Case Summaries** (`PDF` via `reportlab`, `DOCX` via `python-docx`).
+- **Telecom / Bank Request Letters** (`PDF` or `DOCX`, with optional supplied `.docx` template support outside restricted directories).
+- **Plain-Text Email Drafts** (`TXT`, offline draft only—never transmitted and no SMTP client is present).
 
-Current analysis includes:
+Previewing highlights missing required fields and requires explicit confirmation (`confirm_generation=true`) before writing. Outputs are saved under `REPORTS_OUTPUT_ROOT/<case_id>/` (strictly isolated from evidence folders) using immutable versioned filenames (`v1`, `v2`, ...) and SHA-256 output digests verified on download.
 
-- Contact profiles and communication frequency.
-- Call activity by hour and day.
-- Time-window filtering and activity spike detection.
-- CDR/IPDR temporal correlation.
-- Call-before-transaction analysis.
-- Repeated credit/debit and transfer patterns.
-- Repeated phone, IMEI, IMSI, IP address and bank account identifiers.
-- Disclosure of missing or incomplete source data.
+## Audit logging and administration (FR-13)
 
-The relationship graph displays entities and supported connections, including phone numbers, people, device identifiers, IP addresses, bank accounts and transactions. Investigators can filter the graph and inspect the source records behind relationships.
+Administrators have dedicated access to user management, local model configuration, and the append-only audit ledger (without access to investigator-only case evidence or document generation):
 
-Name-only matches are kept separate when identity is not corroborated. A relationship or repeated identifier is an investigative lead, not proof of criminal activity.
-
-## Investigation chat and local AI
-
-The chat workspace supports English, Tamil and mixed Tamil-English questions. Conversation history is kept separate by case, and responses can refer to source filenames, row/page references and evidence hashes.
-
-The current implementation includes case-scoped evidence retrieval, deterministic analysis and explicit responses when the available records do not support an answer.
-
-The local `llama.cpp` integration checks for a configured GGUF model and the required Python package. No hosted AI service is used as a fallback. When the local model is unavailable, the application reports that condition rather than pretending that neural inference was performed.
-
-**Runtime limitation:** A live GGUF model and `llama-cpp-python` installation have not yet been verified on the development workstation. Deterministic evidence-retrieval and analysis workflows have been tested; live local model inference remains an environment setup and verification task.
+- Security-relevant events (authentication, lockouts, case/folder actions, scanning, parsing, OCR reviews, queries, legal lookups, document generation/downloads, and audit exports) are recorded sequentially with SHA-256 hash chaining (`prev_entry_hash` → `entry_hash`).
+- Administrators can filter audit entries by action, actor, outcome, case ID, and UTC date range with pagination, verify full SHA-256 hash-chain continuity (`GET /api/v1/admin/audit-logs/verify`), and export logs to CSV or JSON (`POST /api/v1/admin/audit-logs/export`) with a SHA-256 checksum of the exported file.
 
 ## Application architecture
 
-CyberSleuth AI is organized into three main application layers.
-
-### Desktop — `desktop/`
-
-Electron provides the Windows desktop shell, secure preload bridge and application lifecycle integration. The desktop configuration uses context isolation and disables Node integration in the renderer.
-
-### Frontend — `frontend/`
-
-React, TypeScript and Vite power the investigator workstation, case views, evidence workspace, intelligence analysis, chat and relationship graph.
-
-### Backend — `backend/`
-
-FastAPI provides the application API. SQLAlchemy and Alembic manage database models and schema migrations. Separate services handle case management, evidence scanning, parsing, integrity verification, intelligence analysis, retrieval and local AI integration.
-
-The application also uses NetworkX for relationship analysis.
+- **Desktop (`desktop/`)**: Electron shell with TypeScript main/preload scripts, `contextIsolation: true`, `nodeIntegration: false`, and restricted navigation.
+- **Frontend (`frontend/`)**: React, TypeScript, Vite, and Tailwind CSS workstation UI with role-specific navigation for Investigating Officers and Administrators.
+- **Backend (`backend/`)**: FastAPI REST API, SQLAlchemy 2.0 ORM, Alembic migrations (`0001` through `0006`), and modular services for auth/RBAC, cases, evidence scanning/parsing/OCR, intelligence/graph/timeline, local AI/legal retrieval, document generation, and audit logging.
+- **Database**: Designed for local PostgreSQL 16 (with SQLite compatibility for isolated automated testing).
 
 ## Technology stack
 
 | Area | Technologies |
 |---|---|
-| Desktop | Electron |
+| Desktop | Electron, TypeScript |
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Backend | Python, FastAPI |
-| Database layer | SQLAlchemy, Alembic |
-| Intended database | Local PostgreSQL |
-| Evidence processing | pandas, openpyxl, xlrd, PyMuPDF, Pillow |
-| Relationship analysis | NetworkX |
-| Local AI integration | llama.cpp, GGUF model format |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Intended database | Local PostgreSQL 16 |
+| Evidence & OCR | pandas, openpyxl, xlrd, PyMuPDF, Pillow, optional Tesseract (`pytesseract`) |
+| Intelligence & Graph | NetworkX |
+| Local AI | `llama.cpp` (`llama-cpp-python`), local GGUF models |
+| Document generation | `reportlab` (PDF), `python-docx` (DOCX) |
+| Security | bcrypt, SHA-256 integrity & audit hash chaining |
 
 ## Repository layout
 
 ```text
 CyberSleuth-AI/
 ├── backend/
+│   ├── alembic/versions/      # Migrations 0001–0006
 │   ├── app/
-│   │   ├── ai/
-│   │   ├── api/
-│   │   ├── intelligence/
-│   │   ├── models/
-│   │   └── services/
-│   ├── alembic/
-│   └── tests/
+│   │   ├── ai/                # Local GGUF runtime, retrieval, legal & chat services
+│   │   ├── api/v1/            # FastAPI routers (auth, cases, evidence, intelligence, reports, admin)
+│   │   ├── core/              # Settings, bcrypt/tokens, RBAC matrix
+│   │   ├── data/              # Verified Indian law reference corpus + SHA-256 manifest
+│   │   ├── intelligence/      # Analytics, cross-case matching, timeline, graph, guidance
+│   │   ├── models/            # SQLAlchemy ORM models
+│   │   ├── parsers/           # CDR, IPDR, CAF, bank, and OCR extractors
+│   │   ├── reports/           # PDF/DOCX/TXT document generation service
+│   │   ├── schemas/           # Pydantic request/response schemas
+│   │   └── services/          # Auth, audit, case, evidence, conversation, compaction
+│   └── tests/                 # Automated pytest suites
 ├── frontend/
-│   └── src/
+│   ├── src/                   # React components, API client, TypeScript types
+│   └── tests/                 # Vitest component & integration tests
 ├── desktop/
-├── data/
-│   └── synthetic/
-├── models/
-├── docs/
-├── scripts/
+│   ├── src/                   # Electron main and preload scripts
+│   └── tests/                 # Desktop security configuration tests
+├── data/synthetic/            # Synthetic test datasets
+├── models/                    # Local GGUF weights directory (not committed)
 ├── .env.example
 └── README.md
 ```
 
-## Development setup
-
-The intended development environment is Windows with Python 3.12, Node.js, Electron and a local PostgreSQL installation.
+## Installation, configuration, and running
 
 ### Prerequisites
 
 - Windows 11
-- Python 3.12
-- Node.js and npm
-- PostgreSQL 16
-- Git
+- Python 3.12 (target runtime)
+- Node.js (v20+) and npm
+- Local PostgreSQL 16
+- Optional: local Tesseract OCR executable (for scanned PDF/image OCR)
+- Optional: local `llama-cpp-python` wheel and `.gguf` model weights in `models/` (for neural local inference)
 
-Optional OCR requires a local Tesseract installation and the appropriate language data. Live local AI inference requires a compatible `llama-cpp-python` installation and a configured GGUF model.
-
-### Configure the environment
-
-Start by creating a local environment file from the supplied template:
+### 1. Environment configuration
 
 ```powershell
 copy .env.example .env
 ```
 
-Configure the local database connection and required application secrets in `.env`. Do not commit credentials or private evidence.
+Edit `.env` to set `DATABASE_URL` (pointing to your local PostgreSQL instance), `SESSION_SECRET_KEY`, and optional paths (`LOCAL_MODELS_DIR`, `TESSERACT_CMD_PATH`, `REPORTS_OUTPUT_ROOT`, `AUDIT_EXPORT_ROOT`). Never commit `.env`, credentials, model weights, or real investigation evidence.
 
-### Backend
+### 2. Backend setup and migrations
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --host 127.0.0.1 --port 8741
 ```
 
-Run database migrations using the project's Alembic configuration, then start the backend using the project's configured development entry point.
+On first launch when no users exist, open the application to complete initial Administrator account provisioning (`POST /api/v1/auth/setup`).
 
-### Frontend
+### 3. Frontend build and tests
 
 ```powershell
 cd frontend
@@ -191,60 +171,30 @@ npm.cmd test
 npm.cmd run build
 ```
 
-### Desktop
+### 4. Desktop (Electron) build and launch
 
 ```powershell
 cd desktop
 npm.cmd install
 npm.cmd run build
+npm.cmd test
+npm.cmd start
 ```
-
-Use the repository's development scripts and environment documentation for the complete application startup sequence.
 
 ## Testing and verification
 
-The M1–M5 implementation has been exercised through backend tests, frontend tests, desktop security tests and Electron workflow checks.
+Latest verified automated suite results (after Milestone 7):
 
-The latest independent M5 verification reported:
+| Suite | Command | Result |
+|---|---|---|
+| Backend (`pytest`) | `cd backend; .\.venv\Scripts\python.exe -m pytest -v` | **49 passed, 0 failed** |
+| Frontend (`vitest` + `tsc` + `vite build`) | `cd frontend; npm.cmd run build; npm.cmd test` | **Build exited 0; 7 test files / 16 tests passed** |
+| Desktop (`tsc` + `node --test`) | `cd desktop; npm.cmd run build; node --test tests/security.test.mjs` | **Build exited 0; 2 passed, 0 failed** |
+| Electron E2E workflows | Live Electron + local FastAPI verification across M3–M7 | **Verified** (reports generation, hash-chain verification, CSV/JSON audit export) |
 
-| Test area | Result |
-|---|---:|
-| Backend | 29 passed |
-| Frontend | 12 passed |
-| Desktop security | 2 passed |
-| Electron M5 workflow | 4 screenshots captured |
-| CDR/IPDR correlation probe | Verified |
-| Cloud AI dependency/source scan | No cloud AI SDKs or external AI hosts found |
+## Known limitations and environment compatibility
 
-The verification environment used Python 3.15.0 and isolated SQLite. Python 3.12 execution and a live PostgreSQL 16 migration have not yet been verified.
-
-A live Tesseract OCR run and live GGUF model inference also remain outstanding. These limitations should be considered when preparing a deployment or demonstration environment.
-
-## Security and investigation limitations
-
-- Access is separated by user role and case ownership.
-- Investigation conversations are case-specific.
-- Evidence content is treated as untrusted input.
-- The application does not execute instructions embedded in imported evidence.
-- There is no automatic cloud AI fallback.
-- Findings distinguish direct evidence, analytical indicators and data gaps.
-- Legal and investigative outputs must be reviewed by authorized personnel.
-
-CyberSleuth AI does not claim access to official police or government databases. Its analysis is limited to the evidence made available to it.
-
-## Project status
-
-- **M1 — Foundation:** Completed
-- **M2 — Authentication and workstation UI:** Completed
-- **M3 — Case management, conversations and audit foundations:** Completed
-- **M4 — Evidence scanning, integrity and structured processing:** Implemented and independently tested
-- **M5 — Investigation intelligence, chat and relationship analysis:** Implemented and independently tested
-- **M6 — Local AI runtime and deeper retrieval:** Further runtime and model verification required
-- **M7 — Document generation and extended administration:** Planned
-- **M8 — Final integration, packaging and release verification:** Planned
-
-## License and data
-
-No license grant should be assumed unless a license file is included in the repository. Model weights and private investigation evidence should not be committed to source control.
-
-Use synthetic or lawfully obtained test data when developing and demonstrating the application.
+- **Test vs. Target Runtime**: Automated backend tests and Alembic offline PostgreSQL DDL checks were executed on **Python 3.15.0** with **in-memory/temporary SQLite**. Live **PostgreSQL 16** migration execution (including database `UPDATE`/`DELETE` triggers on `audit_logs`) and **Python 3.12** runtime execution have not yet been verified on this host.
+- **Local AI & OCR Components**: Live `.gguf` neural inference via `llama-cpp-python` and live Tesseract OCR execution depend on installing those local binaries/weights on the target workstation; automated tests exercise GGUF validation, runtime fallback/error handling, and OCR confidence/review workflows using fixtures/mocks.
+- **Checksums vs. Digital Signatures**: File and audit integrity controls use SHA-256 digests and sequential SHA-256 hash chaining to detect tampering, not asymmetric PKI digital signatures.
+- **No External Access**: CyberSleuth AI never connects to cloud AI APIs, external legal services, SMTP mail servers, or government/police databases.

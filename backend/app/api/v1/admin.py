@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-
+from datetime import datetime
 from pathlib import Path
 import re
 
@@ -30,6 +30,9 @@ from app.schemas.dashboard import (
     AdminUserCreateRequest,
     AdminUserRow,
     AdminUserStatusUpdate,
+    AuditChainVerificationResponse,
+    AuditExportRequest,
+    AuditExportResponse,
     AuditLogEntryRow,
     SystemReadiness,
 )
@@ -37,7 +40,13 @@ from app.schemas.intelligence import (
     LocalModelManagementResponse,
     LocalModelSelectionRequest,
 )
-from app.services.audit_service import append_audit_log, count_audit_logs
+from app.services.audit_service import (
+    append_audit_log,
+    count_audit_logs,
+    export_audit_logs,
+    query_audit_logs,
+    verify_audit_log_chain,
+)
 from app.services.auth_service import create_user_account, set_user_active_status
 
 router = APIRouter(prefix="/admin", tags=["administrator"])
@@ -205,16 +214,30 @@ def update_user_status(
 @router.get("/audit-logs", response_model=list[AuditLogEntryRow])
 def list_audit_logs(
     limit: int = 50,
+    offset: int = 0,
+    action: str | None = None,
+    actor_username: str | None = None,
+    outcome: str | None = None,
+    case_id: uuid.UUID | None = None,
+    from_date: datetime | None = None,
+    to_date: datetime | None = None,
     _auth_ctx: tuple[User, UserSession] = Depends(
         require_permission(Permission.AUDIT_VIEW_EXPORT)
     ),
     db: Session = Depends(get_db),
 ) -> list[AuditLogEntryRow]:
-    """Read append-only audit log entries ordered newest first."""
-    safe_limit = max(1, min(limit, 200))
-    entries = db.execute(
-        select(AuditLog).order_by(AuditLog.sequence_no.desc()).limit(safe_limit)
-    ).scalars().all()
+    """Read append-only audit log entries ordered newest first with optional filters."""
+    entries = query_audit_logs(
+        db,
+        action=action,
+        actor_username=actor_username,
+        outcome=outcome,
+        case_id=case_id,
+        from_date=from_date,
+        to_date=to_date,
+        limit=limit,
+        offset=offset,
+    )
     return [
         AuditLogEntryRow(
             id=entry.id,
@@ -224,12 +247,54 @@ def list_audit_logs(
             action=entry.action,
             resource_type=entry.resource_type,
             resource_id=entry.resource_id,
+            case_id=entry.case_id,
             outcome=entry.outcome,
+            prev_entry_hash=entry.prev_entry_hash,
             entry_hash=entry.entry_hash,
             created_at=entry.created_at,
         )
         for entry in entries
     ]
+
+
+@router.get("/audit-logs/verify", response_model=AuditChainVerificationResponse)
+def verify_audit_logs(
+    _auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.AUDIT_VIEW_EXPORT)
+    ),
+    db: Session = Depends(get_db),
+) -> AuditChainVerificationResponse:
+    """Verify full SHA-256 chain continuity across the append-only audit ledger."""
+    res = verify_audit_log_chain(db)
+    return AuditChainVerificationResponse(**res)
+
+
+@router.post("/audit-logs/export", response_model=AuditExportResponse)
+def export_admin_audit_logs(
+    payload: AuditExportRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.AUDIT_VIEW_EXPORT)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuditExportResponse:
+    """Export filtered audit logs as CSV or JSON with SHA-256 digest and audit record."""
+    actor, _ = auth_ctx
+    res = export_audit_logs(
+        db,
+        actor_id=actor.id,
+        actor_username=actor.username,
+        actor_role=actor.role,
+        export_format=payload.export_format,
+        action=payload.action,
+        filter_actor=payload.actor_username,
+        outcome=payload.outcome,
+        case_id=payload.case_id,
+        from_date=payload.from_date,
+        to_date=payload.to_date,
+        settings=settings,
+    )
+    return AuditExportResponse(**res)
 
 
 @router.get("/models", response_model=LocalModelManagementResponse)

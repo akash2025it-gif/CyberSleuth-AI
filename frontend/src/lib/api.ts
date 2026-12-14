@@ -1,6 +1,8 @@
 import type {
   AdminDashboardData,
   AdminUserRow,
+  AuditChainVerificationResponse,
+  AuditExportResponse,
   AuditLogEntryRow,
   AuthResponse,
   CaseConversationMessageItem,
@@ -17,6 +19,12 @@ import type {
   UserRole,
   UserSummary,
 } from "../types/auth";
+import type {
+  GeneratedDocumentItem,
+  ReportGeneratePayload,
+  ReportPreviewPayload,
+  ReportPreviewResponse,
+} from "../types/reports";
 import type {
   EvidenceCategory,
   EvidenceFileItem,
@@ -219,12 +227,49 @@ export function updateAdminUserStatus(
 export function fetchAdminAuditLogs(
   token: string,
   limit = 50,
+  filters?: { action?: string; actor_username?: string; outcome?: string; offset?: number },
 ): Promise<AuditLogEntryRow[]> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  if (filters?.offset) qs.set("offset", String(filters.offset));
+  if (filters?.action) qs.set("action", filters.action);
+  if (filters?.actor_username) qs.set("actor_username", filters.actor_username);
+  if (filters?.outcome) qs.set("outcome", filters.outcome);
   return requestJson<AuditLogEntryRow[]>(
-    `/api/v1/admin/audit-logs?limit=${limit}`,
+    `/api/v1/admin/audit-logs?${qs.toString()}`,
     {
       method: "GET",
       token,
+    },
+  );
+}
+
+export function verifyAdminAuditChainApi(
+  token: string,
+): Promise<AuditChainVerificationResponse> {
+  return requestJson<AuditChainVerificationResponse>(
+    "/api/v1/admin/audit-logs/verify",
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function exportAdminAuditLogsApi(
+  token: string,
+  payload: {
+    export_format: "csv" | "json";
+    action?: string;
+    actor_username?: string;
+    outcome?: string;
+  },
+): Promise<AuditExportResponse> {
+  return requestJson<AuditExportResponse>(
+    "/api/v1/admin/audit-logs/export",
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
     },
   );
 }
@@ -745,4 +790,67 @@ export function fetchEvidenceTimelineApi(
       token,
     },
   );
+}
+
+// Milestone 7 — Reports, Letters, Email Drafts (FR-12)
+
+export function previewCaseReportApi(
+  token: string,
+  caseId: string,
+  payload: ReportPreviewPayload,
+): Promise<ReportPreviewResponse> {
+  return requestJson<ReportPreviewResponse>(
+    `/api/v1/cases/${caseId}/reports/preview`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function generateCaseReportApi(
+  token: string,
+  caseId: string,
+  payload: ReportGeneratePayload,
+): Promise<GeneratedDocumentItem> {
+  return requestJson<GeneratedDocumentItem>(
+    `/api/v1/cases/${caseId}/reports/generate`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function listCaseDocumentsApi(
+  token: string,
+  caseId: string,
+): Promise<GeneratedDocumentItem[]> {
+  return requestJson<GeneratedDocumentItem[]>(
+    `/api/v1/cases/${caseId}/reports`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export async function downloadCaseDocumentBlobApi(
+  token: string,
+  caseId: string,
+  docId: string,
+): Promise<Blob> {
+  const res = await fetch(
+    `${API_BASE_URL}/api/v1/cases/${caseId}/reports/${docId}/download`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Failed to download document (${res.status}).`);
+  }
+  return res.blob();
 }

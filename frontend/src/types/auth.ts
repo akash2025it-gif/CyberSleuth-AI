@@ -109,9 +109,28 @@ export interface AuditLogEntryRow {
   action: string;
   resource_type: string;
   resource_id: string | null;
+  case_id?: string | null;
   outcome: string;
+  prev_entry_hash?: string | null;
   entry_hash: string;
   created_at: string;
+}
+
+export interface AuditChainVerificationResponse {
+  total_entries: number;
+  chain_valid: boolean;
+  broken_sequence_no: number | null;
+  reason: string;
+  verified_at: string;
+}
+
+export interface AuditExportResponse {
+  filename: string;
+  export_format: "csv" | "json";
+  record_count: number;
+  export_sha256: string;
+  chain_verified: boolean;
+  content: string;
 }
 
 export interface CaseActivityItem {

@@ -26,6 +26,7 @@ from app.models.evidence_records import (
     ProcessingJobStatus,
     ProcessingJobType,
 )
+from app.models.reports import GeneratedDocument
 from app.models.user import User, UserSession
 
 __all__ = [
@@ -46,6 +47,7 @@ __all__ = [
     "EvidenceProcessingJob",
     "EvidenceProcessingStatus",
     "EvidenceRejectedRow",
+    "GeneratedDocument",
     "IPDRRecord",
     "IndicatorType",
     "IntegrityStatus",

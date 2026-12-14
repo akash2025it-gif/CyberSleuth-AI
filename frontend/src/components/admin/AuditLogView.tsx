@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Download, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   AlertBanner,
   Badge,
@@ -9,8 +9,15 @@ import {
   Panel,
   type DataTableColumn,
 } from "../ui";
-import { fetchAdminAuditLogs } from "../../lib/api";
-import type { AuditLogEntryRow } from "../../types/auth";
+import {
+  exportAdminAuditLogsApi,
+  fetchAdminAuditLogs,
+  verifyAdminAuditChainApi,
+} from "../../lib/api";
+import type {
+  AuditChainVerificationResponse,
+  AuditLogEntryRow,
+} from "../../types/auth";
 
 interface AuditLogViewProps {
   token: string;
@@ -19,13 +26,26 @@ interface AuditLogViewProps {
 export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
   const [logs, setLogs] = useState<AuditLogEntryRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [verification, setVerification] =
+    useState<AuditChainVerificationResponse | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+
+  const [actionFilter, setActionFilter] = useState("");
+  const [actorFilter, setActorFilter] = useState("");
+  const [outcomeFilter, setOutcomeFilter] = useState("");
 
   const loadLogs = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const rows = await fetchAdminAuditLogs(token, 100);
+      const rows = await fetchAdminAuditLogs(token, 100, {
+        action: actionFilter.trim() || undefined,
+        actor_username: actorFilter.trim() || undefined,
+        outcome: outcomeFilter.trim() || undefined,
+      });
       setLogs(rows);
     } catch (err) {
       setError(
@@ -34,11 +54,59 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [token]);
+  }, [actionFilter, actorFilter, outcomeFilter, token]);
 
   useEffect(() => {
     void loadLogs();
   }, [loadLogs]);
+
+  const handleVerifyChain = async () => {
+    setIsVerifying(true);
+    setError(null);
+    try {
+      const res = await verifyAdminAuditChainApi(token);
+      setVerification(res);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Audit chain verification failed.",
+      );
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleExport = async (format: "csv" | "json") => {
+    setIsExporting(true);
+    setError(null);
+    setExportNotice(null);
+    try {
+      const res = await exportAdminAuditLogsApi(token, {
+        export_format: format,
+        action: actionFilter.trim() || undefined,
+        actor_username: actorFilter.trim() || undefined,
+        outcome: outcomeFilter.trim() || undefined,
+      });
+      const blob = new Blob([res.content], {
+        type: format === "csv" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setExportNotice(
+        `Exported ${res.record_count} entries to ${res.filename} · SHA-256 ${res.export_sha256.slice(0, 14)}…`,
+      );
+      await loadLogs();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Audit export failed.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const columns: DataTableColumn<AuditLogEntryRow>[] = [
     {
@@ -99,24 +167,101 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
             Append-Only Audit Log Viewer
           </h1>
           <p className="text-sm text-obsidian/70 mt-1">
-            Immutable, SHA-256 hash-chained workstation activity ledger. CSV/JSON
-            signed audit export activates in Milestone 7.
+            Immutable, SHA-256 hash-chained workstation activity ledger with integrity verification and signed CSV/JSON export.
           </p>
         </div>
-        <Button
-          variant="ivory"
-          size="sm"
-          isLoading={isLoading}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-          onClick={() => void loadLogs()}
-        >
-          Refresh Ledger
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isVerifying}
+            leftIcon={<ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void handleVerifyChain()}
+          >
+            Verify Hash Chain
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isExporting}
+            leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void handleExport("csv")}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isExporting}
+            leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void handleExport("json")}
+          >
+            Export JSON
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isLoading}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={() => void loadLogs()}
+          >
+            Refresh Ledger
+          </Button>
+        </div>
       </div>
 
       {error && (
         <AlertBanner tone="critical" title="Audit Error" message={error} />
       )}
+      {verification && (
+        <AlertBanner
+          tone={verification.chain_valid ? "warning" : "critical"}
+          title={verification.chain_valid ? "Audit Chain Verified" : "Audit Chain Integrity Alert"}
+          message={verification.reason}
+        />
+      )}
+      {exportNotice && (
+        <AlertBanner tone="warning" title="Audit Export Complete" message={exportNotice} />
+      )}
+
+      <Panel
+        surface="ivory"
+        title="Filter Ledger"
+        subtitle="Filter immutable entries by action, actor username, or outcome before viewing or exporting."
+      >
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <input
+            type="text"
+            value={actionFilter}
+            onChange={(e) => setActionFilter(e.target.value)}
+            placeholder="Filter action (e.g. DOCUMENT_GENERATED)"
+            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+          />
+          <input
+            type="text"
+            value={actorFilter}
+            onChange={(e) => setActorFilter(e.target.value)}
+            placeholder="Filter actor username"
+            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+          />
+          <select
+            aria-label="Outcome Filter"
+            value={outcomeFilter}
+            onChange={(e) => setOutcomeFilter(e.target.value)}
+            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+          >
+            <option value="">All Outcomes</option>
+            <option value="success">Success</option>
+            <option value="warning">Warning</option>
+            <option value="refused">Refused</option>
+            <option value="blocked">Blocked</option>
+            <option value="failure">Failure</option>
+          </select>
+          <Button variant="primary" size="sm" onClick={() => void loadLogs()}>
+            Apply Filters
+          </Button>
+        </div>
+      </Panel>
 
       <Panel
         surface="ivory"

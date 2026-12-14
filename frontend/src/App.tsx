@@ -16,6 +16,7 @@ import {
   type AppRouteKey,
 } from "./components/layout/WorkstationShell";
 import { ModuleReadinessView } from "./components/shared/ModuleReadinessView";
+import { ReportsWorkspaceView } from "./components/reports/ReportsWorkspaceView";
 import { BrandMark } from "./components/layout/BrandMark";
 import {
   ApiError,
@@ -444,16 +445,10 @@ export const App: React.FC = () => {
         );
       case "io-reports":
         return (
-          <ModuleReadinessView
-            milestone="Milestone 7"
-            title="Investigation Reports & Draft Generation"
-            description="Bilingual PDF (ReportLab) and DOCX (python-docx) generation with mandatory field validation and SHA-256 provenance activates in Milestone 7."
-            capabilities={[
-              "Generate Investigation Reports, Case Summaries, Telecom/Bank Request Letters, and Email Drafts.",
-              "Preview documents before export and store outputs strictly outside evidence folders.",
-            ]}
-            returnLabel="Back to Command Centre"
-            onReturn={() => handleNavigate("io-command-centre")}
+          <ReportsWorkspaceView
+            token={token}
+            initialCaseId={selectedCaseId}
+            onOpenCases={() => handleNavigate("io-cases")}
           />
         );
       case "admin-dashboard":

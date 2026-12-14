@@ -112,9 +112,40 @@ class AuditLogEntryRow(BaseModel):
     action: str
     resource_type: str
     resource_id: str | None
+    case_id: uuid.UUID | None = None
     outcome: str
+    prev_entry_hash: str | None = None
     entry_hash: str
     created_at: datetime
+
+
+class AuditChainVerificationResponse(BaseModel):
+    """Result of full SHA-256 hash-chain verification over audit_logs."""
+
+    total_entries: int
+    chain_valid: bool
+    broken_sequence_no: int | None = None
+    reason: str
+    verified_at: datetime
+
+
+class AuditExportRequest(BaseModel):
+    export_format: Literal["csv", "json"] = "json"
+    action: str | None = Field(default=None, max_length=96)
+    actor_username: str | None = Field(default=None, max_length=64)
+    outcome: str | None = Field(default=None, max_length=32)
+    case_id: uuid.UUID | None = None
+    from_date: datetime | None = None
+    to_date: datetime | None = None
+
+
+class AuditExportResponse(BaseModel):
+    filename: str
+    export_format: Literal["csv", "json"]
+    record_count: int
+    export_sha256: str
+    chain_verified: bool
+    content: str
 
 
 class AdminDashboardResponse(BaseModel):

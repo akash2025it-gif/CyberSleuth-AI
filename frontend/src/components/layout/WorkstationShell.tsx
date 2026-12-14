@@ -67,7 +67,6 @@ const IO_NAV_ITEMS: NavItem[] = [
     key: "io-reports",
     label: "Reports",
     icon: <FileText className="h-4 w-4" aria-hidden="true" />,
-    badge: "M7",
   },
   {
     key: "io-create-case",
