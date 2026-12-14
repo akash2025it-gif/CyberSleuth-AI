@@ -200,7 +200,25 @@ def cite_document(
     ev = file_map.get(rec.evidence_file_id)
     fname = ev.original_filename if ev else rec.raw_reference.split(":")[0]
     sha_pref = ev.sha256_hash[:12] if ev else rec.source_sha256_hash[:12]
-    txt_san = sanitize_untrusted_evidence_text(rec.extracted_text, max_len=160)
+    is_ocr = rec.extraction_method == "tesseract_ocr"
+    raw_body = (
+        rec.reviewed_text
+        if (is_ocr and rec.review_status == "corrected" and rec.reviewed_text)
+        else rec.extracted_text
+    )
+    txt_san = sanitize_untrusted_evidence_text(raw_body, max_len=130)
+    excerpt = txt_san.cleaned_text or "(empty extract)"
+    if is_ocr:
+        conf_txt = f"{rec.ocr_confidence:.1f}%" if rec.ocr_confidence is not None else "unknown"
+        status_labels = {
+            "pending_review": "LOW CONFIDENCE — PENDING REVIEW",
+            "corrected": "IO CORRECTED",
+            "approved": "IO VERIFIED",
+            "auto_cleared": "AUTO-CLEARED",
+            "rejected_unusable": "REJECTED UNUSABLE",
+        }
+        r_label = status_labels.get(rec.review_status or "", (rec.review_status or "OCR").upper())
+        excerpt = f"[OCR | conf: {conf_txt} | {r_label}] {excerpt}"
     return (
         SourceCitationItem(
             record_type="document",
@@ -210,7 +228,11 @@ def cite_document(
             raw_reference=rec.raw_reference,
             sha256_prefix=sha_pref,
             fact_classification=classification,  # type: ignore[arg-type]
-            excerpt=txt_san.cleaned_text or "(empty extract)",
+            excerpt=excerpt,
+            is_ocr=is_ocr,
+            ocr_confidence=rec.ocr_confidence,
+            low_confidence_ocr=bool(rec.is_low_confidence),
+            ocr_review_status=rec.review_status if is_ocr else None,
         ),
         txt_san.injection_detected,
     )
@@ -245,13 +267,15 @@ def search_case_evidence_by_tokens(
             seen_ids.add(key)
             citations.append(item)
 
-    # Document extracts (sanitized strictly against prompt injection!)
+    # Document extracts (sanitized strictly against prompt injection; exclude rejected OCR)
     docs = db.execute(
         select(DocumentExtract).where(DocumentExtract.case_id == case_id).limit(200)
     ).scalars().all()
     doc_hits = 0
     for d in docs:
-        blob = (d.extracted_text or "").lower()
+        if d.review_status == "rejected_unusable":
+            continue
+        blob = f"{d.extracted_text or ''} {d.reviewed_text or ''}".lower()
         if any(tok in blob for tok in clean_tokens):
             cit, inj = cite_document(d, file_map)
             _add(cit, inj)

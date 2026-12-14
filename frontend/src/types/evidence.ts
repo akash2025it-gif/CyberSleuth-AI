@@ -121,11 +121,29 @@ export interface ParsedRecordsPageResponse {
   items: Array<Record<string, unknown>>;
 }
 
+export type OcrReviewDecision = "approved" | "corrected" | "rejected_unusable";
+
+export interface OcrStatusResponse {
+  case_id: string;
+  ocr_available: boolean;
+  engine_name: string;
+  executable_path: string | null;
+  status_message: string;
+  low_confidence_threshold: number;
+  pending_review_count: number;
+  total_ocr_pages: number;
+  supported_extensions: string[];
+}
+
 export interface OcrResultResponse {
   case_id: string;
   ocr_available: boolean;
   processed_count: number;
   failed_count: number;
+  pages_extracted?: number;
+  failed_pages_count?: number;
+  low_confidence_count?: number;
+  unsupported_count?: number;
   message: string;
   files: EvidenceFileItem[];
 }

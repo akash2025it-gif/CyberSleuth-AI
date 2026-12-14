@@ -8,7 +8,7 @@ from datetime import timezone
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.context_compaction_service import build_rolling_conversation_context
@@ -24,6 +24,7 @@ from app.ai.local_llm import (
 from app.ai.retrieval import (
     cite_bank,
     cite_cdr,
+    cite_document,
     get_case_file_lookup,
     sanitize_untrusted_evidence_text,
     search_case_evidence_by_tokens,
@@ -35,7 +36,7 @@ from app.intelligence.analysis_service import (
 )
 from app.intelligence.guidance_service import generate_investigation_guidance
 from app.models.case_memory import ConversationRole
-from app.models.evidence_records import BankTransaction, CDRRecord
+from app.models.evidence_records import BankTransaction, CDRRecord, DocumentExtract
 from app.models.user import User
 from app.parsers.common import normalize_phone_token
 from app.schemas.intelligence import (
@@ -562,12 +563,99 @@ def ask_investigation_chat(
             found_cits, inj = search_case_evidence_by_tokens(db, case_id=case.id, tokens=tokens)
             if inj:
                 prompt_injection_blocked = True
+            # Explicit OCR / scanned-document inspection queries return non-rejected OCR pages even without word overlap
+            if not found_cits and any(
+                kw in q_lower or kw in clean_question
+                for kw in ("ocr", "scanned", "confidence", "document extract", "ஆவணம்", "ஸ்கேன்")
+            ):
+                ocr_rows = (
+                    db.execute(
+                        select(DocumentExtract)
+                        .where(
+                            DocumentExtract.case_id == case.id,
+                            DocumentExtract.extraction_method == "tesseract_ocr",
+                            DocumentExtract.review_status != "rejected_unusable",
+                        )
+                        .order_by(DocumentExtract.source_page_number.asc())
+                        .limit(12)
+                    )
+                    .scalars()
+                    .all()
+                )
+                for d_row in ocr_rows:
+                    d_cit, d_inj = cite_document(d_row, file_map)
+                    if d_inj:
+                        prompt_injection_blocked = True
+                    found_cits.append(d_cit)
             if found_cits:
                 for c in found_cits[:12]:
                     _add_cit(c)
                     facts.append(f"• [{c.record_type.upper()}] {c.excerpt} [{c.raw_reference}]")
             else:
                 unsupported = True
+
+        # Transparent OCR source & confidence disclosures (FR-6.5)
+        ocr_cits = [c for c in citations if c.is_ocr]
+        if ocr_cits:
+            summary_items = [
+                f"{c.raw_reference} ({f'{c.ocr_confidence:.1f}%' if c.ocr_confidence is not None else 'unknown'}, {c.ocr_review_status})"
+                for c in ocr_cits
+            ]
+            indicators.append(
+                _bilingual_prefix(
+                    lang,
+                    "• [OCR PROVENANCE] Extracted via optional local Tesseract OCR: " + ", ".join(summary_items),
+                    "• [OCR PROVENANCE] உள்ளூர் Tesseract OCR மூலம் பிரித்தெடுக்கப்பட்டவை: " + ", ".join(summary_items),
+                    "• [OCR PROVENANCE] Local Tesseract OCR extracts (உள்ளூர் OCR): " + ", ".join(summary_items),
+                )
+            )
+            pending_low = [
+                c for c in ocr_cits if c.low_confidence_ocr and c.ocr_review_status == "pending_review"
+            ]
+            if pending_low:
+                gaps.append(
+                    _bilingual_prefix(
+                        lang,
+                        f"Low-confidence OCR warning: {len(pending_low)} cited OCR page(s) fell below confidence threshold and remain PENDING REVIEW; visually verify against the original scanned file.",
+                        f"குறைந்த நம்பகத்தன்மை OCR எச்சரிக்கை: {len(pending_low)} OCR பக்கங்கள் சரிபார்ப்பு நிலுவையில் உள்ளன; அசல் ஸ்கேன் ஆவணத்துடன் சரிபார்க்கவும்.",
+                        f"Low-confidence OCR warning: {len(pending_low)} OCR page(s) PENDING REVIEW — verify with original scanned evidence.",
+                    )
+                )
+
+        pending_case_ocr_cnt = int(
+            db.scalar(
+                select(func.count(DocumentExtract.id)).where(
+                    DocumentExtract.case_id == case.id,
+                    DocumentExtract.extraction_method == "tesseract_ocr",
+                    DocumentExtract.review_status == "pending_review",
+                )
+            )
+            or 0
+        )
+        if pending_case_ocr_cnt > 0 and not any("PENDING REVIEW" in g for g in gaps):
+            gaps.append(
+                _bilingual_prefix(
+                    lang,
+                    f"{pending_case_ocr_cnt} low-confidence OCR page(s) in this case remain pending investigator review.",
+                    f"இந்த வழக்கில் {pending_case_ocr_cnt} குறைந்த நம்பகத்தன்மை OCR பக்கங்கள் ஆய்வாளர் சரிபார்ப்பிற்காக நிலுவையில் உள்ளன.",
+                    f"{pending_case_ocr_cnt} low-confidence OCR page(s) pending review (சரிபார்ப்பு நிலுவையில்).",
+                )
+            )
+
+        rejected_ocr_cnt = int(
+            db.scalar(
+                select(func.count(DocumentExtract.id)).where(
+                    DocumentExtract.case_id == case.id,
+                    DocumentExtract.extraction_method == "tesseract_ocr",
+                    DocumentExtract.review_status == "rejected_unusable",
+                )
+            )
+            or 0
+        )
+        if rejected_ocr_cnt > 0:
+            gaps.append(
+                f"{rejected_ocr_cnt} OCR-extracted page(s) were marked unreadable/rejected during investigator review and excluded from direct evidence claims."
+            )
 
         if unsupported and not facts:
             gaps.append(

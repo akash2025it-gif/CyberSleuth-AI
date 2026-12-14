@@ -11,6 +11,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.security import compute_file_sha256
 from app.models.evidence import (
     EvidenceCategory,
@@ -36,8 +37,10 @@ from app.parsers.cdr_parser import parse_cdr_file
 from app.parsers.common import ensure_path_inside_folder
 from app.parsers.document_parser import (
     OCRUnavailableError,
+    SUPPORTED_OCR_EXTENSIONS,
     extract_document_pages,
-    run_explicit_ocr_on_file,
+    inspect_ocr_engine_status,
+    run_explicit_ocr_with_page_recovery,
 )
 from app.parsers.ipdr_parser import parse_ipdr_file
 from app.services.audit_service import append_audit_log
@@ -541,6 +544,45 @@ def resume_evidence_processing_job(
     return _run_job_loop(db, case_id=case.id, officer=officer, job_id=job.id)
 
 
+def get_ocr_case_status(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    officer: User,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Return local OCR engine status and low-confidence review queue counts for one case."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    cfg = settings or get_settings()
+    engine_info = inspect_ocr_engine_status(cfg.tesseract_cmd_path)
+    total_ocr = int(
+        db.scalar(
+            select(func.count(DocumentExtract.id)).where(
+                DocumentExtract.case_id == case.id,
+                DocumentExtract.extraction_method == "tesseract_ocr",
+            )
+        )
+        or 0
+    )
+    pending_review = int(
+        db.scalar(
+            select(func.count(DocumentExtract.id)).where(
+                DocumentExtract.case_id == case.id,
+                DocumentExtract.extraction_method == "tesseract_ocr",
+                DocumentExtract.review_status == "pending_review",
+            )
+        )
+        or 0
+    )
+    return {
+        "case_id": case.id,
+        **engine_info,
+        "low_confidence_threshold": float(cfg.ocr_low_confidence_threshold),
+        "pending_review_count": pending_review,
+        "total_ocr_pages": total_ocr,
+    }
+
+
 def trigger_explicit_ocr(
     db: Session,
     *,
@@ -549,8 +591,10 @@ def trigger_explicit_ocr(
     confirm_ocr: bool,
     file_ids: list[uuid.UUID],
     language: str = "eng",
+    settings: Settings | None = None,
 ) -> dict[str, Any]:
     """Run optional local Tesseract OCR strictly on explicit investigator instruction (FR-6.1–6.5)."""
+    cfg = settings or get_settings()
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
     if not confirm_ocr:
         raise HTTPException(
@@ -577,22 +621,40 @@ def trigger_explicit_ocr(
     now = datetime.now(timezone.utc)
     processed = 0
     failed = 0
+    pages_extracted = 0
+    failed_pages_count = 0
+    low_confidence_count = 0
+    unsupported_count = 0
     ocr_available = True
-    message = "OCR extraction completed."
+    message_parts: list[str] = []
+    created_extracts: list[DocumentExtract] = []
 
     for ev in targets:
+        if ev.file_extension.lower() not in SUPPORTED_OCR_EXTENSIONS:
+            ev.ocr_status = "unsupported"
+            ev.error_message = (
+                f"OCR is only supported for PDF and image files ({', '.join(sorted(SUPPORTED_OCR_EXTENSIONS))}); "
+                f"got '{ev.file_extension}'."
+            )
+            failed += 1
+            unsupported_count += 1
+            continue
+
         resolved = ensure_path_inside_folder(folder_root / ev.relative_path, folder_root)
         if compute_file_sha256(resolved) != ev.sha256_hash:
             ev.integrity_status = IntegrityStatus.MISMATCH.value
             ev.ocr_status = "failed"
+            ev.error_message = "SHA-256 hash mismatch detected prior to OCR; file was skipped without modification."
             failed += 1
             continue
 
         try:
-            ocr_pages = run_explicit_ocr_on_file(
+            ocr_pages, page_failures = run_explicit_ocr_with_page_recovery(
                 resolved,
                 relative_path=ev.relative_path,
                 language=language,
+                tesseract_cmd_path=cfg.tesseract_cmd_path,
+                low_confidence_threshold=cfg.ocr_low_confidence_threshold,
             )
             db.execute(
                 delete(DocumentExtract).where(
@@ -600,32 +662,89 @@ def trigger_explicit_ocr(
                     DocumentExtract.extraction_method == "tesseract_ocr",
                 )
             )
+            db.execute(
+                delete(EvidenceRejectedRow).where(
+                    EvidenceRejectedRow.evidence_file_id == ev.id,
+                    EvidenceRejectedRow.reason_code == "OCR_PAGE_FAILED",
+                )
+            )
+
+            file_low_conf = 0
             for item in ocr_pages:
+                is_low = bool(item.get("is_low_confidence"))
+                if is_low:
+                    file_low_conf += 1
+                    low_confidence_count += 1
+                row_obj = DocumentExtract(
+                    case_id=case.id,
+                    evidence_file_id=ev.id,
+                    source_page_number=item["source_page_number"],
+                    source_sha256_hash=ev.sha256_hash,
+                    extraction_method="tesseract_ocr",
+                    extracted_text=item["extracted_text"],
+                    ocr_confidence=item["ocr_confidence"],
+                    is_low_confidence=is_low,
+                    review_status=item.get("review_status") or ("pending_review" if is_low else "auto_cleared"),
+                    raw_reference=item["raw_reference"],
+                )
+                db.add(row_obj)
+                created_extracts.append(row_obj)
+                pages_extracted += 1
+
+            for fail_item in page_failures:
+                failed_pages_count += 1
                 db.add(
-                    DocumentExtract(
+                    EvidenceRejectedRow(
                         case_id=case.id,
                         evidence_file_id=ev.id,
-                        source_page_number=item["source_page_number"],
-                        source_sha256_hash=ev.sha256_hash,
-                        extraction_method="tesseract_ocr",
-                        extracted_text=item["extracted_text"],
-                        ocr_confidence=item["ocr_confidence"],
-                        raw_reference=item["raw_reference"],
+                        source_row_number=fail_item["source_page_number"],
+                        source_page_number=fail_item["source_page_number"],
+                        source_sheet_name="",
+                        reason_code=fail_item["reason_code"],
+                        reason_detail=fail_item["reason_detail"],
+                        raw_excerpt=fail_item["raw_excerpt"],
                     )
                 )
-            ev.ocr_status = "completed"
-            ev.last_parsed_at = now
-            processed += 1
+
+            if page_failures and not ocr_pages:
+                ev.ocr_status = "failed"
+                ev.error_message = page_failures[0]["reason_detail"]
+                failed += 1
+            elif page_failures or file_low_conf > 0:
+                ev.ocr_status = "completed_with_warnings"
+                ev.error_message = (
+                    f"{len(page_failures)} page(s) failed OCR; {file_low_conf} page(s) flagged low confidence for review."
+                    if page_failures
+                    else f"{file_low_conf} low-confidence page(s) flagged for investigator review (< {cfg.ocr_low_confidence_threshold:.0f}%)."
+                )
+                ev.last_parsed_at = now
+                processed += 1
+            else:
+                ev.ocr_status = "completed"
+                ev.error_message = None
+                ev.last_parsed_at = now
+                processed += 1
         except OCRUnavailableError as exc:
             ocr_available = False
             ev.ocr_status = "unavailable"
+            ev.error_message = str(exc)
             failed += 1
-            message = str(exc)
+            message_parts.append(str(exc))
             break
         except Exception as exc:
             ev.ocr_status = "failed"
             ev.error_message = str(exc)
             failed += 1
+
+    if not message_parts:
+        if processed > 0 and (failed_pages_count > 0 or low_confidence_count > 0 or failed > 0):
+            message_parts.append(
+                f"OCR finished: {pages_extracted} page(s) extracted, {low_confidence_count} low-confidence page(s) flagged for review, {failed_pages_count} failed page(s), {unsupported_count} unsupported file(s)."
+            )
+        elif processed > 0:
+            message_parts.append(f"OCR extraction completed cleanly ({pages_extracted} page(s) extracted).")
+        else:
+            message_parts.append("OCR did not extract any pages; inspect file status diagnostics.")
 
     append_audit_log(
         db,
@@ -636,18 +755,108 @@ def trigger_explicit_ocr(
         resource_type="case",
         resource_id=str(case.id),
         case_id=case.id,
-        outcome="success" if ocr_available and failed == 0 else "warning",
-        details={"processed": processed, "failed": failed, "ocr_available": ocr_available, "language": language},
+        outcome="success" if ocr_available and failed == 0 and failed_pages_count == 0 else "warning",
+        details={
+            "processed": processed,
+            "failed": failed,
+            "pages_extracted": pages_extracted,
+            "failed_pages_count": failed_pages_count,
+            "low_confidence_count": low_confidence_count,
+            "unsupported_count": unsupported_count,
+            "ocr_available": ocr_available,
+            "language": language,
+        },
     )
     db.commit()
+    for ext_obj in created_extracts:
+        db.refresh(ext_obj)
     return {
         "case_id": case.id,
         "ocr_available": ocr_available,
         "processed_count": processed,
         "failed_count": failed,
-        "message": message,
+        "pages_extracted": pages_extracted,
+        "failed_pages_count": failed_pages_count,
+        "low_confidence_count": low_confidence_count,
+        "unsupported_count": unsupported_count,
+        "message": " ".join(message_parts),
         "files": targets,
+        "extracts": created_extracts,
     }
+
+
+def review_ocr_extract(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    extract_id: uuid.UUID,
+    officer: User,
+    decision: str,
+    reviewed_text: str | None = None,
+    review_notes: str | None = None,
+) -> DocumentExtract:
+    """Record investigator verification/correction for an OCR-extracted page without altering source files."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    extract = db.get(DocumentExtract, extract_id)
+    if extract is None or extract.case_id != case.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document extract not found for this case.",
+        )
+    if extract.extraction_method != "tesseract_ocr":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only OCR-generated extracts require or support OCR confidence review.",
+        )
+    if decision == "corrected" and not (reviewed_text and reviewed_text.strip()):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Corrected OCR decision requires non-empty verified transcription text.",
+        )
+
+    now = datetime.now(timezone.utc)
+    extract.review_status = decision
+    if decision == "corrected":
+        extract.reviewed_text = reviewed_text.strip()  # type: ignore[union-attr]
+    else:
+        extract.reviewed_text = None
+    extract.review_notes = review_notes.strip() if review_notes else None
+    extract.reviewed_by_id = officer.id
+    extract.reviewed_at = now
+
+    _record_case_activity(
+        db,
+        case=case,
+        actor=officer,
+        action_type="EVIDENCE_OCR_REVIEWED",
+        summary=f"OCR extract {extract.raw_reference} marked '{decision}' (conf={extract.ocr_confidence}%).",
+        details={
+            "extract_id": str(extract.id),
+            "raw_reference": extract.raw_reference,
+            "decision": decision,
+            "ocr_confidence": extract.ocr_confidence,
+        },
+    )
+    append_audit_log(
+        db,
+        actor_id=officer.id,
+        actor_username=officer.username,
+        actor_role=officer.role,
+        action="EVIDENCE_OCR_REVIEWED",
+        resource_type="document_extract",
+        resource_id=str(extract.id),
+        case_id=case.id,
+        outcome="success",
+        details={
+            "raw_reference": extract.raw_reference,
+            "decision": decision,
+            "is_low_confidence": extract.is_low_confidence,
+            "ocr_confidence": extract.ocr_confidence,
+        },
+    )
+    db.commit()
+    db.refresh(extract)
+    return extract
 
 
 def list_case_jobs(db: Session, *, case_id: uuid.UUID, officer: User) -> list[EvidenceProcessingJob]:
@@ -690,6 +899,7 @@ def query_parsed_records(
     officer: User,
     record_type: str,
     evidence_file_id: uuid.UUID | None = None,
+    low_confidence_only: bool = False,
     page: int = 1,
     page_size: int = 25,
 ) -> tuple[int, list[Any]]:
@@ -710,6 +920,11 @@ def query_parsed_records(
     if evidence_file_id is not None:
         stmt = stmt.where(model.evidence_file_id == evidence_file_id)
         count_stmt = count_stmt.where(model.evidence_file_id == evidence_file_id)
+    if record_type == "documents":
+        if low_confidence_only:
+            stmt = stmt.where(DocumentExtract.is_low_confidence.is_(True))
+            count_stmt = count_stmt.where(DocumentExtract.is_low_confidence.is_(True))
+        stmt = stmt.order_by(DocumentExtract.source_page_number.asc(), DocumentExtract.created_at.desc())
 
     total = int(db.execute(count_stmt).scalar_one() or 0)
     safe_size = max(1, min(page_size, 100))

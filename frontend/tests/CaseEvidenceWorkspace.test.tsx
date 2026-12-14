@@ -240,4 +240,162 @@ describe("Milestone 4 CaseEvidenceWorkspace", () => {
     fireEvent.click(reportButtons[0]);
     expect(await screen.findByText("INVALID_CALL_TIMESTAMP")).toBeInTheDocument();
   });
+
+  it("supports investigator-triggered OCR and low-confidence transcription review modal", async () => {
+    const scanFiles = [
+      {
+        id: "f-scan",
+        case_id: "case-ocr",
+        original_filename: "kyc_scan.pdf",
+        relative_path: "kyc_scan.pdf",
+        file_extension: ".pdf",
+        file_size_bytes: 4096,
+        sha256_hash: "c".repeat(64),
+        detected_category: "document",
+        confirmed_category: "document",
+        is_selected: true,
+        integrity_status: "verified",
+        processing_status: "scanned",
+        total_rows_read: 0,
+        parsed_rows_count: 0,
+        rejected_rows_count: 0,
+        warning_count: 0,
+        warnings_json: [],
+        ocr_recommended: true,
+        ocr_status: null,
+        error_message: null,
+        discovered_at: "2026-12-11T10:00:00Z",
+        last_parsed_at: null,
+      },
+    ];
+
+    let reviewedTextSaved = "";
+    let reviewDecisionSaved = "";
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = (init?.method ?? "GET").toUpperCase();
+
+      if (url.endsWith("/evidence/files")) {
+        return new Response(JSON.stringify(scanFiles), { status: 200 });
+      }
+      if (url.endsWith("/evidence/jobs")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      if (url.includes("/evidence/records/documents")) {
+        return new Response(
+          JSON.stringify({
+            record_type: "documents",
+            total_count: 1,
+            page: 1,
+            page_size: 20,
+            items: [
+              {
+                id: "ext-low-1",
+                evidence_file_id: "f-scan",
+                source_page_number: 2,
+                source_sha256_hash: "c".repeat(64),
+                extraction_method: "tesseract_ocr",
+                extracted_text: "Acnt 55667788 blurry text",
+                ocr_confidence: 44.0,
+                is_low_confidence: true,
+                review_status: reviewDecisionSaved || "pending_review",
+                reviewed_text: reviewedTextSaved || null,
+                review_notes: null,
+                raw_reference: "kyc_scan.pdf:ocr:page:2",
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/evidence/records/")) {
+        return new Response(
+          JSON.stringify({
+            record_type: "cdr",
+            total_count: 0,
+            page: 1,
+            page_size: 20,
+            items: [],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/evidence/ocr") && method === "POST") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        expect(body.confirm_ocr).toBe(true);
+        return new Response(
+          JSON.stringify({
+            case_id: "case-ocr",
+            ocr_available: true,
+            processed_count: 1,
+            failed_count: 0,
+            pages_extracted: 1,
+            failed_pages_count: 0,
+            low_confidence_count: 1,
+            unsupported_count: 0,
+            message: "OCR finished: 1 page(s) extracted, 1 low-confidence page(s) flagged for review.",
+            files: scanFiles,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.endsWith("/evidence/ocr/extracts/ext-low-1/review") && method === "PATCH") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        reviewDecisionSaved = body.decision;
+        reviewedTextSaved = body.reviewed_text ?? "";
+        return new Response(
+          JSON.stringify({
+            id: "ext-low-1",
+            review_status: reviewDecisionSaved,
+            reviewed_text: reviewedTextSaved,
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({ detail: `Unhandled mock ${url}` }), { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <CaseEvidenceWorkspace
+        token="tok-io"
+        caseId="case-ocr"
+        evidenceFolderPath="D:\Evidence\CR-OCR"
+        onAssignFolder={vi.fn()}
+      />,
+    );
+
+    expect((await screen.findAllByText("kyc_scan.pdf")).length).toBeGreaterThan(0);
+
+    // Trigger optional OCR modal and confirm
+    fireEvent.click(screen.getByRole("button", { name: /Optional OCR/i }));
+    expect(await screen.findByText("Run Optional Local OCR")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Run OCR on 1 File/i }));
+
+    expect(
+      await screen.findByText(/1 low-confidence page\(s\) flagged for review/i),
+    ).toBeInTheDocument();
+
+    // Switch to Documents / OCR tab and verify low-confidence badge + Review modal
+    fireEvent.click(screen.getByRole("button", { name: /Documents \/ OCR/i }));
+    expect(await screen.findByText("kyc_scan.pdf:ocr:page:2")).toBeInTheDocument();
+    expect(screen.getByText("LOW")).toBeInTheDocument();
+    expect(screen.getByText("pending_review")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Review$/i }));
+    expect(
+      await screen.findByText(/Review OCR Extract — kyc_scan\.pdf:ocr:page:2/i),
+    ).toBeInTheDocument();
+
+    const modalSelect = screen.getByDisplayValue("Approve Raw OCR Text");
+    fireEvent.change(modalSelect, { target: { value: "corrected" } });
+    const textarea = document.querySelector("textarea")!;
+    fireEvent.change(textarea, {
+      target: { value: "Account 556677889900 UTR998877 verified" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Review/i }));
+
+    expect(await screen.findByText("corrected")).toBeInTheDocument();
+  });
 });

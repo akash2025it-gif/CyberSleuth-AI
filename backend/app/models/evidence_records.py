@@ -9,6 +9,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     Float,
     ForeignKey,
@@ -348,5 +349,21 @@ class DocumentExtract(Base):
     extraction_method: Mapped[str] = mapped_column(String(32), nullable=False, default="pymupdf_text")
     extracted_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    is_low_confidence: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    review_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default="not_applicable",
+        index=True,
+    )
+    reviewed_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    page_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     raw_reference: Mapped[str] = mapped_column(String(255), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

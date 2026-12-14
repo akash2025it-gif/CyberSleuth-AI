@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
+from app.core.config import Settings, get_settings
 from app.core.rbac import Permission
 from app.db.session import get_db
 from app.models.user import User, UserSession
@@ -23,6 +24,8 @@ from app.schemas.evidence import (
     IPDRRecordItem,
     IntegrityVerificationResponse,
     OcrResultResponse,
+    OcrReviewRequest,
+    OcrStatusResponse,
     OcrTriggerRequest,
     ParsedRecordsPageResponse,
     ProcessEvidenceRequest,
@@ -37,9 +40,11 @@ from app.services.evidence_service import (
 )
 from app.services.processing_service import (
     get_file_import_report,
+    get_ocr_case_status,
     list_case_jobs,
     query_parsed_records,
     resume_evidence_processing_job,
+    review_ocr_extract,
     start_evidence_processing,
     trigger_explicit_ocr,
 )
@@ -173,6 +178,7 @@ def get_parsed_records(
     case_id: uuid.UUID,
     record_type: str,
     evidence_file_id: uuid.UUID | None = None,
+    low_confidence_only: bool = False,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=25, ge=1, le=100),
     auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
@@ -185,6 +191,7 @@ def get_parsed_records(
         officer=officer,
         record_type=record_type,
         evidence_file_id=evidence_file_id,
+        low_confidence_only=low_confidence_only,
         page=page,
         page_size=page_size,
     )
@@ -206,12 +213,25 @@ def get_parsed_records(
     )
 
 
+@router.get("/ocr-status", response_model=OcrStatusResponse)
+def get_optional_ocr_status(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OCR)),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> OcrStatusResponse:
+    officer, _ = auth_ctx
+    res = get_ocr_case_status(db, case_id=case_id, officer=officer, settings=settings)
+    return OcrStatusResponse(**res)
+
+
 @router.post("/ocr", response_model=OcrResultResponse)
 def run_optional_ocr(
     case_id: uuid.UUID,
     payload: OcrTriggerRequest,
     auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OCR)),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> OcrResultResponse:
     officer, _ = auth_ctx
     res = trigger_explicit_ocr(
@@ -221,12 +241,39 @@ def run_optional_ocr(
         confirm_ocr=payload.confirm_ocr,
         file_ids=payload.file_ids,
         language=payload.language,
+        settings=settings,
     )
     return OcrResultResponse(
         case_id=res["case_id"],
         ocr_available=res["ocr_available"],
         processed_count=res["processed_count"],
         failed_count=res["failed_count"],
+        pages_extracted=res["pages_extracted"],
+        failed_pages_count=res["failed_pages_count"],
+        low_confidence_count=res["low_confidence_count"],
+        unsupported_count=res["unsupported_count"],
         message=res["message"],
         files=[EvidenceFileItem.model_validate(f) for f in res["files"]],
+        extracts=[DocumentExtractItem.model_validate(e) for e in res["extracts"]],
     )
+
+
+@router.patch("/ocr/extracts/{extract_id}/review", response_model=DocumentExtractItem)
+def review_case_ocr_extract(
+    case_id: uuid.UUID,
+    extract_id: uuid.UUID,
+    payload: OcrReviewRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OCR)),
+    db: Session = Depends(get_db),
+) -> DocumentExtractItem:
+    officer, _ = auth_ctx
+    extract = review_ocr_extract(
+        db,
+        case_id=case_id,
+        extract_id=extract_id,
+        officer=officer,
+        decision=payload.decision,
+        reviewed_text=payload.reviewed_text,
+        review_notes=payload.review_notes,
+    )
+    return DocumentExtractItem.model_validate(extract)

@@ -907,11 +907,26 @@ export const IntelligenceWorkspaceView: React.FC<
                       </pre>
                       {msg.source_refs_json && msg.source_refs_json.length > 0 && (
                         <div className="pt-1.5 border-t border-stone/25 flex flex-wrap gap-1.5">
-                          {msg.source_refs_json.slice(0, 6).map((ref, idx) => (
-                            <Badge key={idx} tone="ivory" mono>
-                              {String(ref.raw_reference ?? "source")}
-                            </Badge>
-                          ))}
+                          {msg.source_refs_json.slice(0, 6).map((ref, idx) => {
+                            const isOcr = Boolean(ref.is_ocr);
+                            const conf =
+                              ref.ocr_confidence != null
+                                ? `${Number(ref.ocr_confidence).toFixed(0)}%`
+                                : "unknown";
+                            const revStatus = ref.ocr_review_status
+                              ? String(ref.ocr_review_status)
+                              : "";
+                            return (
+                              <Badge
+                                key={idx}
+                                tone={ref.low_confidence_ocr && revStatus === "pending_review" ? "critical" : "ivory"}
+                                mono
+                              >
+                                {String(ref.raw_reference ?? "source")}
+                                {isOcr ? ` · OCR ${conf}${revStatus ? ` (${revStatus})` : ""}` : ""}
+                              </Badge>
+                            );
+                          })}
                         </div>
                       )}
                     </div>

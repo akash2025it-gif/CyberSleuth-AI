@@ -66,6 +66,13 @@ class Settings(BaseSettings):
     conversation_context_token_budget: int = Field(default=1600, ge=256, le=32768)
     conversation_recent_verbatim_turns: int = Field(default=8, ge=2, le=50)
 
+    # Optional Local OCR (Tesseract, investigator-triggered only — FR-6.1 to FR-6.5)
+    tesseract_cmd_path: Path | None = Field(
+        default=None,
+        description="Optional explicit path to local Tesseract executable",
+    )
+    ocr_low_confidence_threshold: float = Field(default=70.0, ge=0.0, le=100.0)
+
     # Allowed local origins (Vite dev server & Electron file/custom origin)
     cors_origins: list[str] = [
         "http://127.0.0.1:5173",

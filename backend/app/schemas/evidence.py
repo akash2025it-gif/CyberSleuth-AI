@@ -236,7 +236,32 @@ class DocumentExtractItem(BaseModel):
     extraction_method: str
     extracted_text: str
     ocr_confidence: float | None
+    is_low_confidence: bool = False
+    review_status: str = "not_applicable"
+    reviewed_text: str | None = None
+    review_notes: str | None = None
+    reviewed_by_id: uuid.UUID | None = None
+    reviewed_at: datetime | None = None
+    page_error: str | None = None
     raw_reference: str
+
+
+class OcrReviewRequest(BaseModel):
+    decision: Literal["approved", "corrected", "rejected_unusable"]
+    reviewed_text: str | None = None
+    review_notes: str | None = Field(default=None, max_length=1000)
+
+
+class OcrStatusResponse(BaseModel):
+    case_id: uuid.UUID
+    ocr_available: bool
+    engine_name: str
+    executable_path: str | None = None
+    status_message: str
+    low_confidence_threshold: float
+    pending_review_count: int = 0
+    total_ocr_pages: int = 0
+    supported_extensions: list[str] = Field(default_factory=list)
 
 
 class ParsedRecordsPageResponse(BaseModel):
@@ -252,5 +277,10 @@ class OcrResultResponse(BaseModel):
     ocr_available: bool
     processed_count: int
     failed_count: int
+    pages_extracted: int = 0
+    failed_pages_count: int = 0
+    low_confidence_count: int = 0
+    unsupported_count: int = 0
     message: str
     files: list[EvidenceFileItem] = Field(default_factory=list)
+    extracts: list[DocumentExtractItem] = Field(default_factory=list)

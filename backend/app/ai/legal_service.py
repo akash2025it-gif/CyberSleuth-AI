@@ -491,7 +491,12 @@ def _gather_case_evidence(
                 hits.append(c)
                 seen_refs.add((c.record_type, c.record_id))
         for doc_row in db.execute(
-            select(DocumentExtract).where(DocumentExtract.case_id == case_id).limit(1)
+            select(DocumentExtract)
+            .where(
+                DocumentExtract.case_id == case_id,
+                DocumentExtract.review_status != "rejected_unusable",
+            )
+            .limit(1)
         ).scalars():
             c, _ = cite_document(doc_row, file_map)
             if (c.record_type, c.record_id) not in seen_refs:

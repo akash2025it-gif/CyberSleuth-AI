@@ -10,6 +10,10 @@ export interface SourceCitationItem {
     | "analytical_indicator"
     | "ambiguous_identity";
   excerpt: string;
+  is_ocr?: boolean;
+  ocr_confidence?: number | null;
+  low_confidence_ocr?: boolean;
+  ocr_review_status?: string | null;
 }
 
 export interface ContactFrequencyItem {

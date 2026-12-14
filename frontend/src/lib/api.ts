@@ -24,6 +24,8 @@ import type {
   FolderScanResponse,
   IntegrityVerificationResponse,
   OcrResultResponse,
+  OcrReviewDecision,
+  OcrStatusResponse,
   ParsedRecordType,
   ParsedRecordsPageResponse,
   ProcessingJobResponse,
@@ -527,13 +529,30 @@ export function fetchParsedRecordsApi(
   recordType: ParsedRecordType,
   page = 1,
   pageSize = 20,
+  lowConfidenceOnly = false,
 ): Promise<ParsedRecordsPageResponse> {
   const qs = new URLSearchParams({
     page: String(page),
     page_size: String(pageSize),
   });
+  if (lowConfidenceOnly) {
+    qs.set("low_confidence_only", "true");
+  }
   return requestJson<ParsedRecordsPageResponse>(
     `/api/v1/cases/${caseId}/evidence/records/${recordType}?${qs.toString()}`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function fetchOcrStatusApi(
+  token: string,
+  caseId: string,
+): Promise<OcrStatusResponse> {
+  return requestJson<OcrStatusResponse>(
+    `/api/v1/cases/${caseId}/evidence/ocr-status`,
     {
       method: "GET",
       token,
@@ -550,6 +569,22 @@ export function triggerOptionalOcrApi(
     `/api/v1/cases/${caseId}/evidence/ocr`,
     {
       method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function reviewOcrExtractApi(
+  token: string,
+  caseId: string,
+  extractId: string,
+  payload: { decision: OcrReviewDecision; reviewed_text?: string; review_notes?: string },
+): Promise<Record<string, unknown>> {
+  return requestJson<Record<string, unknown>>(
+    `/api/v1/cases/${caseId}/evidence/ocr/extracts/${extractId}/review`,
+    {
+      method: "PATCH",
       token,
       body: JSON.stringify(payload),
     },

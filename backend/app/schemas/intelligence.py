@@ -20,6 +20,10 @@ class SourceCitationItem(BaseModel):
         "direct_evidence"
     )
     excerpt: str
+    is_ocr: bool = False
+    ocr_confidence: float | None = None
+    low_confidence_ocr: bool = False
+    ocr_review_status: str | None = None
 
 
 class ContactFrequencyItem(BaseModel):

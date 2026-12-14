@@ -21,6 +21,7 @@ import {
   listProcessingJobsApi,
   processEvidenceApi,
   resumeProcessingJobApi,
+  reviewOcrExtractApi,
   scanEvidenceFolderApi,
   triggerOptionalOcrApi,
   updateEvidenceSelectionApi,
@@ -31,6 +32,7 @@ import type {
   EvidenceFileItem,
   FileImportReportResponse,
   IntegrityVerificationResponse,
+  OcrReviewDecision,
   ParsedRecordType,
   ParsedRecordsPageResponse,
   ProcessingJobResponse,
@@ -116,6 +118,18 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
   const [recordsPage, setRecordsPage] =
     useState<ParsedRecordsPageResponse | null>(null);
   const [recordsLoading, setRecordsLoading] = useState(false);
+  const [lowConfidenceOnly, setLowConfidenceOnly] = useState(false);
+
+  // Investigator low-confidence OCR review modal
+  const [reviewingOcrItem, setReviewingOcrItem] = useState<Record<
+    string,
+    unknown
+  > | null>(null);
+  const [ocrReviewDecision, setOcrReviewDecision] =
+    useState<OcrReviewDecision>("approved");
+  const [ocrCorrectedText, setOcrCorrectedText] = useState("");
+  const [ocrReviewNotes, setOcrReviewNotes] = useState("");
+  const [isSubmittingOcrReview, setIsSubmittingOcrReview] = useState(false);
 
   const loadWorkspace = useCallback(async () => {
     setIsLoading(true);
@@ -137,10 +151,17 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
   }, [caseId, token]);
 
   const loadParsedRecords = useCallback(
-    async (type: ParsedRecordType) => {
+    async (type: ParsedRecordType, onlyLowConf = lowConfidenceOnly) => {
       setRecordsLoading(true);
       try {
-        const res = await fetchParsedRecordsApi(token, caseId, type, 1, 20);
+        const res = await fetchParsedRecordsApi(
+          token,
+          caseId,
+          type,
+          1,
+          20,
+          type === "documents" ? onlyLowConf : false,
+        );
         setRecordsPage(res);
       } catch {
         setRecordsPage(null);
@@ -148,7 +169,7 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
         setRecordsLoading(false);
       }
     },
-    [caseId, token],
+    [caseId, lowConfidenceOnly, token],
   );
 
   useEffect(() => {
@@ -300,6 +321,51 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
       setError(err instanceof Error ? err.message : "OCR execution failed.");
     } finally {
       setIsRunningOcr(false);
+    }
+  };
+
+  const handleOpenOcrReview = (item: Record<string, unknown>) => {
+    setReviewingOcrItem(item);
+    const currentStatus = String(item.review_status ?? "pending_review");
+    setOcrReviewDecision(
+      currentStatus === "corrected" || currentStatus === "rejected_unusable"
+        ? (currentStatus as OcrReviewDecision)
+        : "approved",
+    );
+    setOcrCorrectedText(
+      String(item.reviewed_text ?? item.extracted_text ?? ""),
+    );
+    setOcrReviewNotes(String(item.review_notes ?? ""));
+  };
+
+  const handleSubmitOcrReview = async () => {
+    if (!reviewingOcrItem) return;
+    setIsSubmittingOcrReview(true);
+    setError(null);
+    try {
+      await reviewOcrExtractApi(
+        token,
+        caseId,
+        String(reviewingOcrItem.id),
+        {
+          decision: ocrReviewDecision,
+          reviewed_text:
+            ocrReviewDecision === "corrected" ? ocrCorrectedText : undefined,
+          review_notes: ocrReviewNotes || undefined,
+        },
+      );
+      setReviewingOcrItem(null);
+      await loadParsedRecords("documents", lowConfidenceOnly);
+      setStatusMessage(
+        `OCR review saved (${ocrReviewDecision}) for ${String(reviewingOcrItem.raw_reference ?? "extract")}.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save OCR review.",
+      );
+    } finally {
+      setIsSubmittingOcrReview(false);
     }
   };
 
@@ -691,9 +757,25 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
                       )}
                       {recordTab === "documents" && (
                         <>
-                          <th className="py-2 px-2.5">Method</th>
+                          <th className="py-2 px-2.5">Method &amp; Review</th>
                           <th className="py-2 px-2.5">Confidence</th>
-                          <th className="py-2 px-2.5">Extracted Text Preview</th>
+                          <th className="py-2 px-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span>Extracted Text Preview</span>
+                              <label className="inline-flex items-center gap-1.5 font-normal text-[11px] cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={lowConfidenceOnly}
+                                  onChange={(e) => {
+                                    const next = e.target.checked;
+                                    setLowConfidenceOnly(next);
+                                    void loadParsedRecords("documents", next);
+                                  }}
+                                />
+                                Low confidence only
+                              </label>
+                            </div>
+                          </th>
                         </>
                       )}
                     </tr>
@@ -742,9 +824,60 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
                         )}
                         {recordTab === "documents" && (
                           <>
-                            <td className="py-2 px-2.5 font-mono">{String(item.extraction_method ?? "")}</td>
-                            <td className="py-2 px-2.5 font-mono">{item.ocr_confidence != null ? `${String(item.ocr_confidence)}%` : "—"}</td>
-                            <td className="py-2 px-2.5 max-w-[360px] truncate">{String(item.extracted_text ?? "")}</td>
+                            <td className="py-2 px-2.5 font-mono">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span>{String(item.extraction_method ?? "")}</span>
+                                {item.extraction_method === "tesseract_ocr" && (
+                                  <Badge
+                                    tone={
+                                      item.review_status === "pending_review" ||
+                                      item.review_status === "rejected_unusable"
+                                        ? "critical"
+                                        : item.review_status === "corrected" ||
+                                            item.review_status === "approved"
+                                          ? "accent"
+                                          : "ivory"
+                                    }
+                                  >
+                                    {String(item.review_status ?? "ocr")}
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2 px-2.5 font-mono">
+                              <div className="flex items-center gap-1.5">
+                                <span>
+                                  {item.ocr_confidence != null
+                                    ? `${String(item.ocr_confidence)}%`
+                                    : "—"}
+                                </span>
+                                {Boolean(item.is_low_confidence) && (
+                                  <Badge tone="critical">LOW</Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-2 px-2.5 max-w-[360px]">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="truncate">
+                                  {String(
+                                    item.review_status === "corrected" &&
+                                      item.reviewed_text
+                                      ? item.reviewed_text
+                                      : (item.extracted_text ?? ""),
+                                  )}
+                                </span>
+                                {item.extraction_method === "tesseract_ocr" && (
+                                  <Button
+                                    type="button"
+                                    variant="ivory"
+                                    size="sm"
+                                    onClick={() => handleOpenOcrReview(item)}
+                                  >
+                                    Review
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
                           </>
                         )}
                       </tr>
@@ -875,6 +1008,116 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
                   onClick={() => void handleConfirmOcr()}
                 >
                   Run OCR on {ocrEligibleFiles.length} File(s)
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Investigator OCR Confidence Review Modal (FR-6.4) */}
+      {reviewingOcrItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-lg bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+              <h2 className="text-sm font-bold">
+                Review OCR Extract — {String(reviewingOcrItem.raw_reference ?? "")}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close OCR review modal"
+                onClick={() => setReviewingOcrItem(null)}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div className="p-5 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                <span>
+                  Confidence:{" "}
+                  {reviewingOcrItem.ocr_confidence != null
+                    ? `${String(reviewingOcrItem.ocr_confidence)}%`
+                    : "unknown"}
+                </span>
+                {Boolean(reviewingOcrItem.is_low_confidence) && (
+                  <Badge tone="critical">LOW CONFIDENCE</Badge>
+                )}
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">
+                  Raw OCR Text (Preserved Unaltered)
+                </label>
+                <pre className="p-2.5 bg-white border border-stone/35 rounded-sm max-h-28 overflow-y-auto whitespace-pre-wrap text-[11px]">
+                  {String(reviewingOcrItem.extracted_text ?? "(empty)")}
+                </pre>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">
+                  Investigator Review Decision
+                </label>
+                <select
+                  value={ocrReviewDecision}
+                  onChange={(e) =>
+                    setOcrReviewDecision(e.target.value as OcrReviewDecision)
+                  }
+                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm text-xs"
+                >
+                  <option value="approved">Approve Raw OCR Text</option>
+                  <option value="corrected">
+                    Save Corrected Transcription (Keep Original Intact)
+                  </option>
+                  <option value="rejected_unusable">
+                    Mark Illegible / Exclude From Chat Facts
+                  </option>
+                </select>
+              </div>
+              {ocrReviewDecision === "corrected" && (
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1">
+                    Verified Transcription
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={ocrCorrectedText}
+                    onChange={(e) => setOcrCorrectedText(e.target.value)}
+                    className="w-full p-2.5 bg-white border border-stone/45 rounded-sm text-xs"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-[11px] font-semibold mb-1">
+                  Review Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={ocrReviewNotes}
+                  onChange={(e) => setOcrReviewNotes(e.target.value)}
+                  placeholder="e.g. Verified serial number visually against original scan"
+                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm text-xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="ivory"
+                  size="sm"
+                  onClick={() => setReviewingOcrItem(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  className="bg-[#672323] hover:bg-[#531B1B]"
+                  isLoading={isSubmittingOcrReview}
+                  onClick={() => void handleSubmitOcrReview()}
+                >
+                  Save Review
                 </Button>
               </div>
             </div>
