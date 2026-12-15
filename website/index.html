@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CyberSleuth AI — Local Cybercrime Investigation &amp; Intelligence Workstation</title>
+    <meta
+      name="description"
+      content="CyberSleuth AI is an offline-capable local desktop workstation for cybercrime investigation, SHA-256 evidence provenance, telecom/financial parsing, relationship graphs, and grounded investigation drafting."
+    />
+    <link rel="icon" type="image/png" href="assets/gold-justice-shield.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="brand" href="#top">
+          <img src="assets/gold-justice-shield.png" alt="CyberSleuth AI Emblem" width="36" height="36" />
+          <span class="brand-text">
+            <span class="brand-title">CyberSleuth <span>AI</span></span>
+            <span class="brand-sub">Digital Forensics Workstation</span>
+          </span>
+        </a>
+
+        <button
+          id="nav-toggle"
+          class="nav-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="nav-menu"
+        >
+          Menu
+        </button>
+
+        <nav aria-label="Primary navigation">
+          <ul id="nav-menu" class="nav-links" data-open="false">
+            <li><a href="#overview">Overview</a></li>
+            <li><a href="#capabilities">Capabilities</a></li>
+            <li><a href="#architecture">Architecture</a></li>
+            <li><a href="#screenshots">Screenshots</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="#installation">Setup</a></li>
+            <li>
+              <a
+                class="nav-cta"
+                href="https://github.com/akash2025it-gif/CyberSleuth-AI"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- Hero -->
+      <section id="top" class="hero">
+        <div class="hero-bg" aria-hidden="true"></div>
+        <div class="container hero-content">
+          <div>
+            <div class="eyebrow">Offline-First Investigation Support Platform</div>
+            <h1>
+              Evidence-Grounded <span>Cybercrime Investigation</span> Under Local Control
+            </h1>
+            <p class="hero-lead">
+              CyberSleuth AI is a local desktop workstation built for Investigating Officers and
+              Police Administrators to organize case evidence, parse CDR, IPDR, CAF, and bank
+              records with SHA-256 provenance, analyze cross-dataset relationships, and draft
+              traceable investigation documents without transmitting case data to cloud services.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#capabilities">Explore Capabilities</a>
+              <a
+                class="btn btn-secondary"
+                href="https://github.com/akash2025it-gif/CyberSleuth-AI"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View Repository on GitHub
+              </a>
+              <a class="btn btn-secondary" href="#download">Download Status</a>
+            </div>
+          </div>
+
+          <aside class="hero-panel" aria-label="Verified project metrics">
+            <div class="hero-panel-header">
+              <img src="assets/gold-justice-shield.png" alt="" width="44" height="44" />
+              <div>
+                <h2>Engineering Baseline (M1–M8)</h2>
+                <p>Verified local test &amp; packaging status</p>
+              </div>
+            </div>
+            <div class="stat-grid">
+              <div class="stat-box">
+                <div class="stat-value">100% Local</div>
+                <div class="stat-label">No cloud AI or external case transmission</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">53 + 16 + 2</div>
+                <div class="stat-label">Backend, Frontend &amp; Desktop tests passing</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">100k CDR / 4.19s</div>
+                <div class="stat-label">Chunked parse &amp; duplicate-free resume</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value">SHA-256</div>
+                <div class="stat-label">Original file digests &amp; audit hash chain</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Overview & Problem Statement -->
+      <section id="overview" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Project Overview &amp; Problem Statement</h2>
+            <p>
+              Cybercrime investigations routinely involve heterogeneous telecom logs (CDR, IPDR,
+              CAF), bank statements, and scanned PDFs where manual spreadsheet review is slow and
+              uploading sensitive evidence to external cloud AI tools violates chain-of-custody and
+              confidentiality requirements.
+            </p>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <span class="card-tag">Operational Challenge</span>
+              <h3>Fragmented Records &amp; Cloud Exposure</h3>
+              <p>
+                Investigators must correlate calling numbers, IMEIs, IMSIs, CGNAT IP sessions, and
+                financial transactions across formats with varied headers and banner metadata while
+                preserving original source references and preventing unverified inferences.
+              </p>
+            </article>
+            <article class="card">
+              <span class="card-tag">CyberSleuth AI Approach</span>
+              <h3>Traceable, Offline Workstation</h3>
+              <p>
+                Every case receives one manually assigned, read-only evidence folder. Records are
+                hashed before parsing, stored with exact <code>[filename:row/page]</code>
+                provenance, analyzed locally, and cited in bilingual chat and versioned drafts.
+              </p>
+            </article>
+          </div>
+
+          <div class="notice-banner" role="note">
+            <strong>Investigation-Support Boundary:</strong> CyberSleuth AI is an analytical
+            support tool. Correlations, repeated identifiers, and AI-assisted summaries are never
+            determinations of guilt and do not claim access to official police or government
+            databases.
+          </div>
+        </div>
+      </section>
+
+      <!-- Key Capabilities M1–M8 -->
+      <section id="capabilities" class="section section-dark">
+        <div class="container">
+          <div class="section-header">
+            <h2>Capabilities Across Milestones M1–M8</h2>
+            <p>
+              Built incrementally against functional requirements FR-1 through FR-16 with strict
+              separation between Investigating Officer and Administrator workflows.
+            </p>
+          </div>
+
+          <div class="grid-3">
+            <article class="card">
+              <span class="card-tag">M1–M2 · Access &amp; RBAC</span>
+              <h3>Authentication &amp; Role Isolation</h3>
+              <ul>
+                <li>bcrypt password hashing &amp; session tokens</li>
+                <li>Account lockout after repeated failed attempts</li>
+                <li>Automatic 30-minute inactivity session lock</li>
+                <li>Backend-enforced IO vs. Administrator permissions</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">M3 · Case Governance</span>
+              <h3>Case Isolation &amp; Folder Guard</h3>
+              <ul>
+                <li>Strict officer-level case ownership isolation</li>
+                <li>Manual one-folder-per-case assignment</li>
+                <li>Path-traversal, symlink &amp; nested-folder rejection</li>
+                <li>Persistent case-scoped conversation history</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">M4 · Evidence Engine</span>
+              <h3>Read-Only Scan &amp; Record Parsing</h3>
+              <ul>
+                <li>Original-byte SHA-256 hashing before parsing</li>
+                <li>CDR, IPDR, CAF &amp; bank CSV/XLSX/XLS/PDF parsers</li>
+                <li>Explicit investigator confirmation before import</li>
+                <li>Rejected-row reporting &amp; crash-resumable 100k jobs</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">M5 · Intelligence</span>
+              <h3>Analytics, Graph &amp; Bilingual Chat</h3>
+              <ul>
+                <li>Contact profiles, 24h windows &amp; activity spikes</li>
+                <li>CDR/IPDR temporal &amp; call-before-transaction indicators</li>
+                <li>Interactive NetworkX entity relationship graph</li>
+                <li>English, Tamil &amp; mixed-language grounded chat</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">M6A–M6E · Depth &amp; Legal</span>
+              <h3>Timeline, Local AI, Legal &amp; OCR</h3>
+              <ul>
+                <li>Cross-case matching with ambiguity flags (CGNAT/names)</li>
+                <li>Unified chronological timeline &amp; rolling chat compaction</li>
+                <li>Local GGUF / <code>llama.cpp</code> integration (zero cloud fallback)</li>
+                <li>Explicit-only BNS/BNSS/BSA/IT Act corpus &amp; optional OCR review</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">M7–M8 · Documents &amp; Audit</span>
+              <h3>Immutable Drafts &amp; Audit Controls</h3>
+              <ul>
+                <li>Versioned PDF, DOCX &amp; plain-text email drafts (never sent)</li>
+                <li>Embedded evidence SHA-256 manifest &amp; Legal Cell caveats</li>
+                <li>Append-only SHA-256 hash-chained audit ledger</li>
+                <li>Admin chain verification, date/actor filters &amp; CSV/JSON export</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Investigation Workflow -->
+      <section id="workflow" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Investigation Workflow</h2>
+            <p>
+              Designed so original evidence remains untouched and every automated step requires
+              explicit investigator oversight.
+            </p>
+          </div>
+
+          <ol class="workflow-list">
+            <li class="workflow-step">
+              <span class="step-num">1</span>
+              <h3>Create Case</h3>
+              <p>Authorized Investigating Officer registers FIR/crime number and case metadata.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">2</span>
+              <h3>Assign Folder</h3>
+              <p>Officer manually selects one dedicated evidence directory via native Electron dialog.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">3</span>
+              <h3>Read-Only Scan</h3>
+              <p>Files are inventoried and SHA-256 hashed without auto-parsing or modifying bytes.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">4</span>
+              <h3>Confirm &amp; Parse</h3>
+              <p>Officer confirms categories/files; valid rows import with source refs and rejects log.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">5</span>
+              <h3>Optional OCR</h3>
+              <p>Explicitly triggered on scanned PDFs/images; pages below 70% enter manual review.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">6</span>
+              <h3>Analyze &amp; Query</h3>
+              <p>Explore timeline, relationship graph, cross-case links, and EN/TA grounded chat.</p>
+            </li>
+            <li class="workflow-step">
+              <span class="step-num">7</span>
+              <h3>Draft Reports</h3>
+              <p>Preview missing fields and generate immutable v1/v2+ PDF, DOCX, or TXT email drafts.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Architecture Diagram & Tech Stack -->
+      <section id="architecture" class="section section-dark">
+        <div class="container">
+          <div class="section-header">
+            <h2>System Architecture &amp; Technology Stack</h2>
+            <p>
+              Three-tier local desktop architecture separating the sandboxed Electron renderer,
+              FastAPI intelligence services, and isolated local storage.
+            </p>
+          </div>
+
+          <div class="arch-diagram-wrap" role="region" aria-label="CyberSleuth AI Architecture Diagram">
+            <svg viewBox="0 0 980 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title">
+              <title id="arch-title">CyberSleuth AI Local Three-Tier Architecture</title>
+              <!-- Layer 1: Electron + React -->
+              <rect x="20" y="30" width="260" height="280" rx="10" fill="#171717" stroke="#B99A65" stroke-width="1.5" />
+              <text x="40" y="62" fill="#D0B27C" font-size="14" font-weight="700" font-family="Georgia, serif">Electron Desktop Shell</text>
+              <text x="40" y="84" fill="#A7A196" font-size="11" font-family="sans-serif">contextIsolation: true · sandbox: true</text>
+              <text x="40" y="102" fill="#A7A196" font-size="11" font-family="sans-serif">webRequest offline firewall (127.0.0.1)</text>
+              <rect x="40" y="122" width="220" height="165" rx="6" fill="#292929" stroke="#3a3834" />
+              <text x="55" y="148" fill="#F5F1E8" font-size="13" font-weight="700">React + TypeScript UI</text>
+              <text x="55" y="172" fill="#dcd6ca" font-size="11">• IO Command Centre &amp; Cases</text>
+              <text x="55" y="192" fill="#dcd6ca" font-size="11">• Evidence Inventory &amp; OCR Review</text>
+              <text x="55" y="212" fill="#dcd6ca" font-size="11">• Graph, Timeline &amp; Bilingual Chat</text>
+              <text x="55" y="232" fill="#dcd6ca" font-size="11">• Reports &amp; Draft Generator</text>
+              <text x="55" y="252" fill="#dcd6ca" font-size="11">• Admin Audit &amp; Model Console</text>
+
+              <!-- Arrow 1 -> 2 -->
+              <line x1="280" y1="170" x2="345" y2="170" stroke="#B99A65" stroke-width="2" />
+              <polygon points="345,164 357,170 345,176" fill="#B99A65" />
+              <text x="288" y="158" fill="#A7A196" font-size="10">HTTPS/HTTP</text>
+              <text x="291" y="188" fill="#A7A196" font-size="10">127.0.0.1</text>
+
+              <!-- Layer 2: FastAPI Backend -->
+              <rect x="360" y="30" width="320" height="280" rx="10" fill="#171717" stroke="#8D3939" stroke-width="1.5" />
+              <text x="380" y="62" fill="#F5F1E8" font-size="14" font-weight="700" font-family="Georgia, serif">FastAPI Local Backend (Python)</text>
+              <text x="380" y="84" fill="#A7A196" font-size="11">RBAC · Session Lock · Startup Job Recovery</text>
+
+              <rect x="380" y="104" width="132" height="86" rx="6" fill="#292929" stroke="#3a3834" />
+              <text x="392" y="126" fill="#D0B27C" font-size="11" font-weight="700">Evidence &amp; OCR</text>
+              <text x="392" y="144" fill="#dcd6ca" font-size="10">SHA-256 Scanner</text>
+              <text x="392" y="160" fill="#dcd6ca" font-size="10">CDR/IPDR/CAF/Bank</text>
+              <text x="392" y="176" fill="#dcd6ca" font-size="10">Optional Tesseract</text>
+
+              <rect x="528" y="104" width="132" height="86" rx="6" fill="#292929" stroke="#3a3834" />
+              <text x="540" y="126" fill="#D0B27C" font-size="11" font-weight="700">Intelligence &amp; AI</text>
+              <text x="540" y="144" fill="#dcd6ca" font-size="10">NetworkX Graph</text>
+              <text x="540" y="160" fill="#dcd6ca" font-size="10">Timeline &amp; Cross-Case</text>
+              <text x="540" y="176" fill="#dcd6ca" font-size="10">llama.cpp + Legal Corpus</text>
+
+              <rect x="380" y="204" width="280" height="84" rx="6" fill="#292929" stroke="#3a3834" />
+              <text x="392" y="226" fill="#D0B27C" font-size="11" font-weight="700">Documents &amp; Audit Governance</text>
+              <text x="392" y="246" fill="#dcd6ca" font-size="10">ReportLab PDF · python-docx DOCX · Plain-Text Email Drafts</text>
+              <text x="392" y="264" fill="#dcd6ca" font-size="10">Append-Only SHA-256 Audit Chain · CSV / JSON Export</text>
+
+              <!-- Arrow 2 -> 3 -->
+              <line x1="680" y1="170" x2="735" y2="170" stroke="#B99A65" stroke-width="2" />
+              <polygon points="735,164 747,170 735,176" fill="#B99A65" />
+
+              <!-- Layer 3: Local Storage & DB -->
+              <rect x="750" y="30" width="210" height="84" rx="8" fill="#171717" stroke="#B99A65" stroke-width="1.5" />
+              <text x="768" y="56" fill="#D0B27C" font-size="13" font-weight="700">Local PostgreSQL 16</text>
+              <text x="768" y="76" fill="#dcd6ca" font-size="10">SQLAlchemy + Alembic (0001–0006)</text>
+              <text x="768" y="94" fill="#dcd6ca" font-size="10">Append-only audit triggers</text>
+
+              <rect x="750" y="128" width="210" height="84" rx="8" fill="#171717" stroke="#8D3939" stroke-width="1.5" />
+              <text x="768" y="154" fill="#F5F1E8" font-size="13" font-weight="700">Read-Only Evidence</text>
+              <text x="768" y="174" fill="#dcd6ca" font-size="10">1 folder per case · never modified</text>
+              <text x="768" y="192" fill="#dcd6ca" font-size="10">SHA-256 verified before import</text>
+
+              <rect x="750" y="226" width="210" height="84" rx="8" fill="#171717" stroke="#3a3834" stroke-width="1.5" />
+              <text x="768" y="252" fill="#F5F1E8" font-size="13" font-weight="700">Isolated Outputs &amp; Models</text>
+              <text x="768" y="272" fill="#dcd6ca" font-size="10">Versioned Reports &amp; Audit Exports</text>
+              <text x="768" y="290" fill="#dcd6ca" font-size="10">Local .gguf Weights Directory</text>
+            </svg>
+          </div>
+
+          <div class="table-wrap" style="margin-top: 1.75rem;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Layer</th>
+                  <th>Technologies</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Desktop Shell</td>
+                  <td>Electron 33, TypeScript, hardened preload IPC bridge</td>
+                </tr>
+                <tr>
+                  <td>Frontend UI</td>
+                  <td>React, TypeScript, Vite, Tailwind CSS</td>
+                </tr>
+                <tr>
+                  <td>Backend API &amp; ORM</td>
+                  <td>Python, FastAPI, Pydantic, SQLAlchemy 2.0, Alembic (migrations 0001–0006)</td>
+                </tr>
+                <tr>
+                  <td>Database</td>
+                  <td>Designed for local PostgreSQL 16 (SQLite used for isolated automated tests)</td>
+                </tr>
+                <tr>
+                  <td>Evidence &amp; OCR</td>
+                  <td>pandas, openpyxl, xlrd, PyMuPDF, Pillow, optional Tesseract (<code>pytesseract</code>)</td>
+                </tr>
+                <tr>
+                  <td>Intelligence &amp; AI</td>
+                  <td>NetworkX, <code>llama-cpp-python</code> (GGUF), local curated Indian law corpus</td>
+                </tr>
+                <tr>
+                  <td>Documents &amp; Security</td>
+                  <td>ReportLab (PDF), python-docx (DOCX), bcrypt, SHA-256 digests &amp; hash chaining</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screenshots -->
+      <section id="screenshots" class="section section-tinted">
+        <div class="container">
+          <div class="section-header">
+            <h2>Verified Workstation Screenshots</h2>
+            <p>
+              Captured from live Electron desktop sessions using synthetic test cases and synthetic
+              CDR/IPDR/bank datasets. Click any screenshot to inspect full size.
+            </p>
+          </div>
+
+          <div class="gallery-grid">
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/login-workstation.png"
+                data-title="Secure Workstation Login"
+                data-alt="CyberSleuth AI Electron login screen with forensic backdrop and Ivory sign-in panel"
+              >
+                <img
+                  src="assets/screenshots/login-workstation.png"
+                  alt="CyberSleuth AI Electron login screen"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Secure Workstation Login</h3>
+                <p>Role-based authentication with local database and AI readiness status bar.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/evidence-inventory.png"
+                data-title="Read-Only Evidence Inventory"
+                data-alt="Evidence inventory displaying SHA-256 digests, detected categories, and manual parse controls"
+              >
+                <img
+                  src="assets/screenshots/evidence-inventory.png"
+                  alt="Read-only evidence inventory and SHA-256 verification"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Read-Only Evidence Inventory</h3>
+                <p>SHA-256 verification and category confirmation before any parsing runs.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/relationship-graph.png"
+                data-title="Interactive Relationship Graph"
+                data-alt="NetworkX entity relationship graph with source record inspector"
+              >
+                <img
+                  src="assets/screenshots/relationship-graph.png"
+                  alt="Interactive NetworkX relationship graph"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Interactive Relationship Graph</h3>
+                <p>Entity links with ambiguity notices and underlying source-record inspection.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/investigation-chat.png"
+                data-title="Bilingual Grounded Chat"
+                data-alt="Case-scoped investigation chat answering in English and Tamil with source citations"
+              >
+                <img
+                  src="assets/screenshots/investigation-chat.png"
+                  alt="Bilingual investigation chat with evidence citations"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Bilingual Grounded Chat</h3>
+                <p>English, Tamil, and mixed queries anchored to <code>[filename:row/page]</code>.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/evidence-timeline.png"
+                data-title="Unified Chronological Timeline"
+                data-alt="Unified timeline combining CDR, IPDR, and bank events chronologically"
+              >
+                <img
+                  src="assets/screenshots/evidence-timeline.png"
+                  alt="Unified chronological evidence timeline"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Unified Evidence Timeline</h3>
+                <p>Chronological CDR, IPDR, and bank events with undated record transparency.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/reports-generation.png"
+                data-title="Immutable Versioned Reports"
+                data-alt="Investigation reports and draft generation workspace showing immutable v1 PDF"
+              >
+                <img
+                  src="assets/screenshots/reports-generation.png"
+                  alt="Investigation reports and draft generation screen"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Immutable Versioned Reports</h3>
+                <p>Missing-field validation, confirmation gate, and SHA-256 versioned outputs.</p>
+              </div>
+            </article>
+
+            <article class="shot-card">
+              <button
+                class="shot-trigger"
+                type="button"
+                data-src="assets/screenshots/admin-audit-export.png"
+                data-title="Admin Audit Ledger &amp; Export"
+                data-alt="Administrator audit log viewer showing SHA-256 chain verification and JSON export"
+              >
+                <img
+                  src="assets/screenshots/admin-audit-export.png"
+                  alt="Administrator append-only audit log viewer"
+                />
+              </button>
+              <div class="shot-caption">
+                <h3>Admin Audit Ledger &amp; Export</h3>
+                <p>SHA-256 hash-chain verification, filtering, and checksummed CSV/JSON export.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security & Privacy -->
+      <section id="security" class="section">
+        <div class="container">
+          <div class="section-header">
+            <h2>Security, Privacy &amp; Offline Safeguards</h2>
+            <p>
+              Security controls are enforced in the Electron main process, FastAPI backend, and
+              database layer—never relying on client-side checks alone.
+            </p>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <span class="card-tag">Network &amp; Execution Isolation</span>
+              <h3>Strict Local-Only Boundaries</h3>
+              <ul>
+                <li>
+                  Electron enforces <code>contextIsolation: true</code>,
+                  <code>nodeIntegration: false</code>, <code>sandbox: true</code>, and
+                  <code>webRequest.onBeforeRequest</code> blocking all external HTTP/WS calls.
+                </li>
+                <li>Zero cloud AI SDKs, telemetry, or SMTP mail transmission.</li>
+                <li>Prompt-injection sanitizer neutralizes untrusted instructions inside evidence.</li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Integrity &amp; Provenance</span>
+              <h3>Tamper-Evident Hashing (Not PKI Signatures)</h3>
+              <ul>
+                <li>SHA-256 hashes verify original evidence bytes and detect post-scan changes.</li>
+                <li>
+                  Generated PDF/DOCX/TXT reports and Admin CSV/JSON audit exports include SHA-256
+                  checksums for integrity verification.
+                </li>
+                <li>
+                  Audit entries form a sequential SHA-256 hash chain; PostgreSQL migrations include
+                  <code>BEFORE UPDATE OR DELETE</code> triggers. (Integrity uses SHA-256 checksums
+                  and hash chaining, not asymmetric PKI digital signatures.)
+                </li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Installation & Deployment Limitations -->
+      <section id="installation" class="section section-dark">
+        <div class="container">
+          <div class="section-header">
+            <h2>Installation Requirements &amp; Current Limitations</h2>
+            <p>
+              CyberSleuth AI currently runs from source or via the unpacked Electron + frontend
+              bundle paired with a local Python backend and PostgreSQL 16 installation.
+            </p>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <span class="card-tag">Target Windows Prerequisites</span>
+              <h3>Environment Requirements</h3>
+              <ul>
+                <li>Windows 11 workstation</li>
+                <li>Python 3.12 (target runtime) + backend virtual environment</li>
+                <li>Local PostgreSQL 16 (initialized via <code>scripts/init_db.sql.example</code>)</li>
+                <li>Node.js 20+ and npm (for frontend/Electron build)</li>
+                <li>Optional: local Tesseract binary &amp; <code>llama-cpp-python</code> + <code>.gguf</code> model</li>
+              </ul>
+              <pre><code>copy .env.example .env
+cd backend &amp;&amp; python -m venv .venv &amp;&amp; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt &amp;&amp; alembic upgrade head
+uvicorn app.main:app --host 127.0.0.1 --port 8741</code></pre>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Verified Limitations</span>
+              <h3>Honest Release Status</h3>
+              <ul>
+                <li>
+                  <strong>Not a Self-Contained Installer:</strong> The unpacked bundle
+                  (<code>desktop/release/CyberSleuthAI-win32-unpacked/</code>) packages Electron and
+                  the compiled React frontend only. It does not embed Python 3.12, backend packages,
+                  or PostgreSQL 16, and no NSIS <code>.exe</code> installer is included yet.
+                </li>
+                <li>
+                  <strong>Host Test Environment:</strong> Automated backend tests (53 passed) and
+                  offline PostgreSQL DDL generation ran on Python 3.15.0 with SQLite; live
+                  PostgreSQL 16 trigger/migration execution and Python 3.12 runtime execution remain
+                  unverified on the build host.
+                </li>
+                <li>
+                  <strong>Optional AI &amp; OCR:</strong> Live GGUF inference and live Tesseract OCR
+                  require installing those local binaries/weights separately.
+                </li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download (Coming Soon) & Contributor -->
+      <section id="download" class="section">
+        <div class="container">
+          <div class="grid-2">
+            <article class="card">
+              <span class="card-tag">Distribution</span>
+              <h3>Windows Desktop Installer — Coming Soon</h3>
+              <p>
+                A bundled offline Windows installer (incorporating an embedded Python 3.12 runtime
+                and automated database bootstrap) is planned. Currently, operators and evaluators
+                should build and run directly from the verified GitHub repository.
+              </p>
+              <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.75rem;">
+                <button class="btn btn-disabled" type="button" disabled aria-disabled="true">
+                  Installer Download (Coming Soon)
+                </button>
+                <a
+                  class="btn btn-primary"
+                  href="https://github.com/akash2025it-gif/CyberSleuth-AI"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Clone Source on GitHub
+                </a>
+              </div>
+            </article>
+
+            <article class="card">
+              <span class="card-tag">Repository &amp; Maintainer</span>
+              <h3>Verified Project Information</h3>
+              <p>
+                Source code, Alembic migrations, synthetic test datasets, and automated test suites
+                are hosted publicly on GitHub.
+              </p>
+              <ul>
+                <li>
+                  <strong>Repository:</strong>
+                  <a
+                    href="https://github.com/akash2025it-gif/CyberSleuth-AI"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    github.com/akash2025it-gif/CyberSleuth-AI
+                  </a>
+                </li>
+                <li><strong>Git Maintainer:</strong> <code>akash2025it-git</code></li>
+                <li>
+                  <strong>Data Policy:</strong> Use only synthetic or lawfully authorized data;
+                  never commit real evidence, <code>.env</code> secrets, or model weights.
+                </li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>CyberSleuth AI</strong> — Local Cybercrime Investigation &amp; Intelligence
+          System. Investigation-support software only; findings are not determinations of guilt.
+        </div>
+        <div class="footer-links">
+          <a href="#top">Top</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#security">Security</a>
+          <a
+            href="https://github.com/akash2025it-gif/CyberSleuth-AI"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub Repository
+          </a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Accessible Screenshot Lightbox -->
+    <div
+      id="lightbox"
+      class="lightbox"
+      role="dialog"
+      aria-modal="true"
+      aria-hidden="true"
+      aria-labelledby="lightbox-title"
+      data-open="false"
+    >
+      <div class="lightbox-dialog">
+        <div class="lightbox-bar">
+          <strong id="lightbox-title">Screenshot Preview</strong>
+          <button id="lightbox-close" class="lightbox-close" type="button">Close</button>
+        </div>
+        <img id="lightbox-img" src="" alt="" />
+      </div>
+    </div>
+
+    <script src="script.js" defer></script>
+  </body>
+</html>
