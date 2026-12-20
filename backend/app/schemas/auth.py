@@ -27,6 +27,7 @@ class BootstrapAdminRequest(BaseModel):
     password: str = Field(..., min_length=10, max_length=128)
     badge_number: str | None = Field(default=None, max_length=48)
     rank_title: str | None = Field(default=None, max_length=64)
+    setup_token: str | None = Field(default=None, max_length=256)
 
 
 class LoginRequest(BaseModel):

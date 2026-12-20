@@ -283,3 +283,29 @@ export interface EvidenceTimelineResponse {
   events: TimelineEventItem[];
   undated_events: TimelineEventItem[];
 }
+
+export type FindingTargetKind = "node" | "edge" | "correlation";
+export type FindingVerificationStatus = "verified" | "rejected" | "pending";
+
+export interface FindingVerificationUpsertRequest {
+  target_key: string;
+  target_kind: FindingTargetKind;
+  target_label: string;
+  status: FindingVerificationStatus;
+  notes?: string | null;
+  supporting_evidence_refs?: Array<Record<string, unknown>>;
+}
+
+export interface FindingVerificationItem {
+  id: string;
+  case_id: string;
+  target_key: string;
+  target_kind: FindingTargetKind;
+  target_label: string;
+  status: FindingVerificationStatus;
+  notes: string | null;
+  supporting_evidence_refs: Array<Record<string, unknown>>;
+  verified_by_name: string;
+  verified_at: string;
+  updated_at: string;
+}

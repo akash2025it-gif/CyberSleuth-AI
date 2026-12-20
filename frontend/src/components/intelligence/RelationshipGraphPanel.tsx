@@ -1,18 +1,25 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  CheckCircle2,
   Filter,
+  FolderSearch,
   GitFork,
   Search,
+  XCircle,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
 import { AlertBanner, Badge, Button, EmptyState } from "../ui";
 import type {
+  FindingTargetKind,
+  FindingVerificationItem,
+  FindingVerificationStatus,
   GraphEdgeItem,
   GraphNodeItem,
   GraphNodeType,
   RelationshipGraphResponse,
+  SourceCitationItem,
 } from "../../types/intelligence";
 
 interface RelationshipGraphPanelProps {
@@ -22,11 +29,22 @@ interface RelationshipGraphPanelProps {
   classificationFilter: string;
   minWeight: number;
   searchQuery: string;
+  verifications?: FindingVerificationItem[];
+  isSavingVerification?: boolean;
   onToggleNodeType: (type: GraphNodeType) => void;
   onChangeClassification: (cls: string) => void;
   onChangeMinWeight: (w: number) => void;
   onChangeSearch: (q: string) => void;
   onApplyFilters: () => void;
+  onVerifyFinding?: (params: {
+    targetKey: string;
+    targetKind: FindingTargetKind;
+    targetLabel: string;
+    status: FindingVerificationStatus;
+    notes?: string;
+    sources: SourceCitationItem[];
+  }) => void;
+  onOpenEvidence?: () => void;
 }
 
 const NODE_TYPE_OPTIONS: Array<{ value: GraphNodeType; label: string; color: string }> = [
@@ -50,15 +68,28 @@ export const RelationshipGraphPanel: React.FC<RelationshipGraphPanelProps> = ({
   classificationFilter,
   minWeight,
   searchQuery,
+  verifications = [],
+  isSavingVerification = false,
   onToggleNodeType,
   onChangeClassification,
   onChangeMinWeight,
   onChangeSearch,
   onApplyFilters,
+  onVerifyFinding,
+  onOpenEvidence,
 }) => {
   const [zoom, setZoom] = useState(1);
   const [selectedNode, setSelectedNode] = useState<GraphNodeItem | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<GraphEdgeItem | null>(null);
+  const [verifyNotes, setVerifyNotes] = useState("");
+
+  const verificationMap = useMemo(() => {
+    const m = new Map<string, FindingVerificationItem>();
+    for (const v of verifications) {
+      m.set(v.target_key, v);
+    }
+    return m;
+  }, [verifications]);
 
   const nodeMap = useMemo(() => {
     const map = new Map<string, GraphNodeItem>();
@@ -209,7 +240,7 @@ export const RelationshipGraphPanel: React.FC<RelationshipGraphPanelProps> = ({
               </span>
             </div>
 
-            <div className="overflow-auto flex-1 min-h-[420px] bg-[#FAF7F0]">
+            <div className="overflow-auto flex-1 min-h-[420px] bg-paper cs-forensic-grid">
               <svg
                 viewBox="0 0 1000 600"
                 className="w-full h-[460px] select-none"
@@ -333,90 +364,186 @@ export const RelationshipGraphPanel: React.FC<RelationshipGraphPanelProps> = ({
             </div>
           </div>
 
-          {/* Right Source Evidence Inspector */}
-          <div className="lg:col-span-4 bg-white border border-stone/45 rounded-md p-4 space-y-3 max-h-[510px] overflow-y-auto">
-            <h3 className="text-sm font-semibold text-obsidian border-b border-stone/30 pb-2">
-              Underlying Source Inspector
-            </h3>
+          {/* Right Source Evidence Inspector & Officer Verification */}
+          <div className="lg:col-span-4 bg-white border border-stone/45 rounded-md p-4 space-y-3 max-h-[540px] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-stone/30 pb-2">
+              <h3 className="text-sm font-semibold text-obsidian">
+                Evidence Traceability &amp; Verification
+              </h3>
+              {onOpenEvidence && (
+                <button
+                  type="button"
+                  onClick={onOpenEvidence}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-crimson hover:underline"
+                >
+                  <FolderSearch className="h-3 w-3" />
+                  Open Evidence
+                </button>
+              )}
+            </div>
 
             {!selectedNode && !selectedEdge ? (
               <p className="text-xs text-obsidian/70 leading-relaxed">
-                Click any entity node or connecting relationship line in the graph to inspect the underlying database records, file row/page references, and ambiguity warnings.
+                Click any entity node or connecting relationship line in the graph to inspect supporting evidence files, raw row/page references, extraction confidence, and officer verification status.
               </p>
-            ) : selectedEdge ? (
-              <div className="space-y-3 text-xs">
-                <div className="space-y-1">
-                  <Badge
-                    tone={
-                      selectedEdge.classification === "direct_evidence"
-                        ? "accent"
-                        : "ivory"
-                    }
-                    mono
-                  >
-                    {selectedEdge.classification.toUpperCase()}
-                  </Badge>
-                  <p className="font-semibold text-obsidian text-sm">
-                    {selectedEdge.label}
-                  </p>
-                  <p className="text-obsidian/75">{selectedEdge.confidence_note}</p>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-[11px] font-mono uppercase text-obsidian/65">
-                    Supporting Records ({selectedEdge.supporting_sources.length})
-                  </p>
-                  {selectedEdge.supporting_sources.map((src, idx) => (
-                    <div
-                      key={`${src.record_id}-${idx}`}
-                      className="p-2.5 rounded-sm bg-ivory/75 border border-stone/35 space-y-1"
-                    >
-                      <div className="font-mono text-[11px] font-semibold text-crimson">
-                        {src.raw_reference}
-                      </div>
-                      <p className="text-obsidian/85">{src.excerpt}</p>
+            ) : (() => {
+              const targetKey = selectedEdge
+                ? `edge:${selectedEdge.id}`
+                : `node:${selectedNode!.id}`;
+              const targetKind: FindingTargetKind = selectedEdge ? "edge" : "node";
+              const targetLabel = selectedEdge
+                ? `${selectedEdge.label} (${selectedEdge.source} → ${selectedEdge.target})`
+                : `${selectedNode!.node_type.toUpperCase()}: ${selectedNode!.label}`;
+              const sources = selectedEdge
+                ? selectedEdge.supporting_sources
+                : selectedNode!.source_records;
+              const ver = verificationMap.get(targetKey);
+              const distinctFiles = Array.from(
+                new Map(
+                  sources.map((s) => [s.filename, s.sha256_prefix ?? null]),
+                ).entries(),
+              );
+
+              return (
+                <div className="space-y-3 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone="ivory" mono>
+                        {selectedEdge
+                          ? selectedEdge.classification.toUpperCase()
+                          : selectedNode!.node_type.toUpperCase()}
+                      </Badge>
+                      <Badge
+                        tone={
+                          ver?.status === "verified"
+                            ? "accent"
+                            : ver?.status === "rejected"
+                              ? "critical"
+                              : "warning"
+                        }
+                        mono
+                      >
+                        {ver ? `OFFICER: ${ver.status.toUpperCase()}` : "PENDING VERIFICATION"}
+                      </Badge>
                     </div>
-                  ))}
-                </div>
-              </div>
-            ) : selectedNode ? (
-              <div className="space-y-3 text-xs">
-                <div className="space-y-1">
-                  <Badge tone="ivory" mono>
-                    {selectedNode.node_type.toUpperCase()}
-                  </Badge>
-                  <p className="font-semibold text-obsidian text-sm font-mono">
-                    {selectedNode.label}
-                  </p>
-                  {selectedNode.subtitle && (
-                    <p className="text-obsidian/70">{selectedNode.subtitle}</p>
+                    <p className="font-semibold text-obsidian text-sm font-mono break-all">
+                      {selectedEdge ? selectedEdge.label : selectedNode!.label}
+                    </p>
+                    {selectedEdge ? (
+                      <p className="text-obsidian/75">{selectedEdge.confidence_note}</p>
+                    ) : selectedNode!.subtitle ? (
+                      <p className="text-obsidian/70">{selectedNode!.subtitle}</p>
+                    ) : null}
+                  </div>
+
+                  {selectedNode?.ambiguity_warning && (
+                    <div className="p-2.5 rounded-sm bg-[#2A1515]/5 border border-crimson/40 text-crimson flex items-start gap-1.5">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                      <span>{selectedNode.ambiguity_warning}</span>
+                    </div>
+                  )}
+
+                  {distinctFiles.length > 0 && (
+                    <div className="p-2.5 rounded-sm bg-ivory/60 border border-stone/30 space-y-1">
+                      <p className="text-[11px] font-mono uppercase text-obsidian/65">
+                        Supporting Evidence Files ({distinctFiles.length})
+                      </p>
+                      {distinctFiles.map(([fname, sha]) => (
+                        <div key={fname} className="font-mono text-[11px] text-obsidian">
+                          {fname} {sha ? `(${sha}…)` : ""}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-mono uppercase text-obsidian/65">
+                      Source Records ({sources.length})
+                    </p>
+                    {sources.map((src, idx) => (
+                      <div
+                        key={`${src.record_id}-${idx}`}
+                        className="p-2.5 rounded-sm bg-ivory/75 border border-stone/35 space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-mono text-[11px] font-semibold text-crimson">
+                            {src.raw_reference}
+                          </span>
+                          <span className="font-mono text-[10px] text-obsidian/65">
+                            {src.is_ocr && src.ocr_confidence != null
+                              ? `OCR ${Math.round(src.ocr_confidence)}%`
+                              : "Direct structured parse"}
+                          </span>
+                        </div>
+                        <p className="text-obsidian/85">{src.excerpt}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {onVerifyFinding && (
+                    <div className="pt-2 border-t border-stone/30 space-y-2">
+                      <p className="text-[11px] font-mono uppercase text-obsidian/65">
+                        Officer Verification
+                      </p>
+                      {ver && (
+                        <p className="text-[11px] text-obsidian/70">
+                          Last reviewed by <span className="font-medium">{ver.verified_by_name}</span> on{" "}
+                          {new Date(ver.verified_at).toLocaleString()}
+                          {ver.notes ? ` — "${ver.notes}"` : ""}
+                        </p>
+                      )}
+                      <input
+                        type="text"
+                        value={verifyNotes}
+                        onChange={(e) => setVerifyNotes(e.target.value)}
+                        placeholder="Optional officer verification note..."
+                        className="w-full h-8 px-2.5 text-xs bg-ivory/60 border border-stone/40 rounded-sm text-obsidian"
+                      />
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={isSavingVerification}
+                          leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            onVerifyFinding({
+                              targetKey,
+                              targetKind,
+                              targetLabel,
+                              status: "verified",
+                              notes: verifyNotes,
+                              sources,
+                            });
+                            setVerifyNotes("");
+                          }}
+                        >
+                          Verify Finding
+                        </Button>
+                        <Button
+                          variant="ivory"
+                          size="sm"
+                          isLoading={isSavingVerification}
+                          leftIcon={<XCircle className="h-3.5 w-3.5 text-crimson" />}
+                          onClick={() => {
+                            onVerifyFinding({
+                              targetKey,
+                              targetKind,
+                              targetLabel,
+                              status: "rejected",
+                              notes: verifyNotes,
+                              sources,
+                            });
+                            setVerifyNotes("");
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </div>
-
-                {selectedNode.ambiguity_warning && (
-                  <div className="p-2.5 rounded-sm bg-[#2A1515]/5 border border-crimson/40 text-crimson flex items-start gap-1.5">
-                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                    <span>{selectedNode.ambiguity_warning}</span>
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <p className="text-[11px] font-mono uppercase text-obsidian/65">
-                    Source Records ({selectedNode.source_records.length})
-                  </p>
-                  {selectedNode.source_records.map((src, idx) => (
-                    <div
-                      key={`${src.record_id}-${idx}`}
-                      className="p-2.5 rounded-sm bg-ivory/75 border border-stone/35 space-y-1"
-                    >
-                      <div className="font-mono text-[11px] font-semibold text-crimson">
-                        {src.raw_reference}
-                      </div>
-                      <p className="text-obsidian/85">{src.excerpt}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
+              );
+            })()}
           </div>
         </div>
       )}

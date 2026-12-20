@@ -16,11 +16,11 @@ export interface BadgeProps {
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: "bg-obsidian/80 text-stone border-stone/30",
-  accent: "bg-champagne/15 text-champagne border-champagne/50",
-  ivory: "bg-ivory text-obsidian border-stone/50",
-  warning: "bg-champagne/20 text-ivory border-champagne/60",
-  critical: "bg-crimson/20 text-ivory border-crimson",
+  neutral: "bg-obsidian text-ivory border-obsidian/80",
+  accent: "bg-champagne/20 text-champagne-ink border-champagne/60",
+  ivory: "bg-ivory text-obsidian border-stone/45",
+  warning: "bg-[#FBF3E4] text-[#6B4A16] border-champagne/70",
+  critical: "bg-[#F8EBEB] text-[#7A2323] border-crimson/55",
 };
 
 export const Badge: React.FC<BadgeProps> = ({

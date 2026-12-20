@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,6 +30,7 @@ from app.services.case_service import (
     _record_case_activity,
     validate_evidence_folder_path,
 )
+from app.storage.evidence_storage import get_evidence_storage
 
 
 def _is_temp_or_hidden_office_lock(filename: str) -> bool:
@@ -329,22 +330,209 @@ def update_evidence_file_selection(
     return ev
 
 
-def verify_case_evidence_integrity(
-    db: Session,
-    *,
-    case_id: uuid.UUID,
-    officer: User,
-) -> dict[str, Any]:
-    """Recompute SHA-256 over raw original files on disk and verify zero tampering occurred."""
-    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+def resolve_evidence_file_path(
+    case: Case,
+    ev: EvidenceFile,
+    settings: Settings | None = None,
+) -> Path:
+    """Resolve an evidence file path safely for either local_folder or private web_upload storage."""
+    cfg = settings or get_settings()
+    if ev.intake_source == "web_upload":
+        if not ev.storage_key:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Uploaded evidence storage key is missing.",
+            )
+        storage = get_evidence_storage(cfg)
+        return storage.resolve_local_path(case_id=case.id, storage_key=ev.storage_key)
+
     if not case.evidence_folder_path:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No evidence folder assigned to this case.",
         )
-
     folder_root = Path(case.evidence_folder_path).resolve(strict=True)
+    return ensure_path_inside_folder(folder_root / ev.relative_path, folder_root)
+
+
+def upload_case_evidence_files(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    officer: User,
+    files: list[UploadFile],
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Stream-upload browser evidence files into private per-case storage with SHA-256 verification."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    if not files:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="At least one evidence file must be provided.",
+        )
+
+    cfg = settings or get_settings()
+    storage = get_evidence_storage(cfg)
+    existing_hashes = {
+        row.sha256_hash
+        for row in db.execute(
+            select(EvidenceFile).where(EvidenceFile.case_id == case.id)
+        )
+        .scalars()
+        .all()
+    }
+
+    uploaded_files: list[EvidenceFile] = []
+    skipped_duplicates: list[dict[str, Any]] = []
+    rejected_files: list[dict[str, Any]] = []
+    now = datetime.now(timezone.utc)
+
+    for upload in files:
+        raw_name = upload.filename or ""
+        try:
+            stored = storage.save_stream(
+                case_id=case.id,
+                original_filename=raw_name,
+                stream=upload.file,
+                max_bytes=cfg.max_evidence_upload_bytes,
+            )
+        except HTTPException as exc:
+            rejected_files.append(
+                {
+                    "filename": Path(raw_name.replace("\\", "/")).name or "(unnamed)",
+                    "reason": str(exc.detail),
+                    "sha256_hash": None,
+                }
+            )
+            continue
+        finally:
+            try:
+                upload.file.close()
+            except Exception:
+                pass
+
+        if stored.sha256_hash in existing_hashes:
+            storage.delete_object(case_id=case.id, storage_key=stored.storage_key)
+            skipped_duplicates.append(
+                {
+                    "filename": stored.sanitized_filename,
+                    "reason": "Duplicate evidence file (identical SHA-256 already exists in this case).",
+                    "sha256_hash": stored.sha256_hash,
+                }
+            )
+            continue
+
+        resolved_path = storage.resolve_local_path(
+            case_id=case.id, storage_key=stored.storage_key
+        )
+        detected_cat, ocr_rec, _scan_meta = classify_evidence_file(resolved_path)
+        ev_status = (
+            EvidenceProcessingStatus.UNSUPPORTED.value
+            if detected_cat == EvidenceCategory.UNSUPPORTED.value
+            else EvidenceProcessingStatus.INVENTORIED.value
+        )
+        ev = EvidenceFile(
+            case_id=case.id,
+            relative_path=f"uploads/{stored.storage_key}",
+            original_filename=stored.sanitized_filename,
+            file_extension=stored.file_extension,
+            file_size_bytes=stored.file_size_bytes,
+            sha256_hash=stored.sha256_hash,
+            integrity_status=IntegrityStatus.VERIFIED.value,
+            detected_category=detected_cat,
+            confirmed_category=None,
+            processing_status=ev_status,
+            is_selected=detected_cat != EvidenceCategory.UNSUPPORTED.value,
+            ocr_recommended=ocr_rec,
+            discovered_at=now,
+            verified_at=now,
+            intake_source="web_upload",
+            storage_backend=stored.storage_backend,
+            storage_key=stored.storage_key,
+            uploaded_by_id=officer.id,
+            uploaded_at=now,
+        )
+        db.add(ev)
+        existing_hashes.add(stored.sha256_hash)
+        uploaded_files.append(ev)
+
+    if uploaded_files:
+        db.flush()
+        _record_case_activity(
+            db,
+            case=case,
+            actor=officer,
+            action_type="EVIDENCE_FILES_UPLOADED",
+            summary=f"Uploaded {len(uploaded_files)} evidence file(s) to private case storage ({len(skipped_duplicates)} duplicate(s), {len(rejected_files)} rejected).",
+            details={
+                "uploaded_count": len(uploaded_files),
+                "skipped_duplicates": len(skipped_duplicates),
+                "rejected_count": len(rejected_files),
+            },
+        )
+        append_audit_log(
+            db,
+            actor_id=officer.id,
+            actor_username=officer.username,
+            actor_role=officer.role,
+            action="EVIDENCE_FILE_UPLOADED",
+            resource_type="case",
+            resource_id=str(case.id),
+            case_id=case.id,
+            outcome="success",
+            details={
+                "uploaded_file_ids": [str(ev.id) for ev in uploaded_files],
+                "sha256_hashes": [ev.sha256_hash for ev in uploaded_files],
+                "skipped_duplicates": len(skipped_duplicates),
+                "rejected_count": len(rejected_files),
+            },
+        )
+        db.commit()
+        for ev in uploaded_files:
+            db.refresh(ev)
+    elif skipped_duplicates or rejected_files:
+        append_audit_log(
+            db,
+            actor_id=officer.id,
+            actor_username=officer.username,
+            actor_role=officer.role,
+            action="EVIDENCE_FILE_UPLOAD_REJECTED",
+            resource_type="case",
+            resource_id=str(case.id),
+            case_id=case.id,
+            outcome="failure",
+            details={
+                "skipped_duplicates": len(skipped_duplicates),
+                "rejected_count": len(rejected_files),
+            },
+        )
+        db.commit()
+
+    return {
+        "case_id": case.id,
+        "uploaded_files": uploaded_files,
+        "skipped_duplicates": skipped_duplicates,
+        "rejected_files": rejected_files,
+    }
+
+
+def verify_case_evidence_integrity(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    officer: User,
+    settings: Settings | None = None,
+) -> dict[str, Any]:
+    """Recompute SHA-256 over raw original files on disk and verify zero tampering occurred."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
     files = list_case_evidence_files(db, case_id=case.id, officer=officer)
+    if not files and not case.evidence_folder_path:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No evidence folder or uploaded evidence files exist in this case.",
+        )
+
+    cfg = settings or get_settings()
     now = datetime.now(timezone.utc)
     verified = 0
     mismatched = 0
@@ -352,25 +540,8 @@ def verify_case_evidence_integrity(
     results: list[dict[str, Any]] = []
 
     for ev in files:
-        candidate = folder_root / ev.relative_path
-        if not candidate.exists():
-            ev.integrity_status = IntegrityStatus.MISSING.value
-            ev.verified_at = now
-            missing += 1
-            results.append(
-                {
-                    "file_id": str(ev.id),
-                    "relative_path": ev.relative_path,
-                    "expected_sha256": ev.sha256_hash,
-                    "observed_sha256": None,
-                    "integrity_status": IntegrityStatus.MISSING.value,
-                }
-            )
-            continue
-
         try:
-            resolved = ensure_path_inside_folder(candidate, folder_root)
-            observed = compute_file_sha256(resolved)
+            resolved = resolve_evidence_file_path(case, ev, settings=cfg)
         except Exception as exc:
             ev.integrity_status = IntegrityStatus.MISMATCH.value
             ev.verified_at = now
@@ -386,6 +557,23 @@ def verify_case_evidence_integrity(
                 }
             )
             continue
+
+        if not resolved.exists():
+            ev.integrity_status = IntegrityStatus.MISSING.value
+            ev.verified_at = now
+            missing += 1
+            results.append(
+                {
+                    "file_id": str(ev.id),
+                    "relative_path": ev.relative_path,
+                    "expected_sha256": ev.sha256_hash,
+                    "observed_sha256": None,
+                    "integrity_status": IntegrityStatus.MISSING.value,
+                }
+            )
+            continue
+
+        observed = compute_file_sha256(resolved)
 
         if observed == ev.sha256_hash:
             ev.integrity_status = IntegrityStatus.VERIFIED.value

@@ -355,6 +355,15 @@ def validate_evidence_folder_path(
     current_case_id: uuid.UUID | None = None,
 ) -> FolderValidationResponse:
     """Validate a manually selected evidence folder without modifying any files."""
+    active_settings = settings or get_settings()
+    if active_settings.deployment_mode == "web":
+        return FolderValidationResponse(
+            is_valid=False,
+            normalized_path="",
+            file_count=0,
+            reason="Direct server filesystem folder paths are disabled in web deployment mode.",
+        )
+
     cleaned = raw_path.strip().strip('"')
     if not cleaned:
         return FolderValidationResponse(
@@ -412,7 +421,6 @@ def validate_evidence_folder_path(
         )
 
     # Protect system-managed output, workspace, audit, and model directories.
-    active_settings = settings or get_settings()
     protected_dirs = [
         active_settings.reports_output_root,
         active_settings.case_workspaces_root,
@@ -476,6 +484,25 @@ def assign_evidence_folder(
 ) -> Case:
     """Assign exactly one manually selected local evidence folder to the case."""
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    active_settings = settings or get_settings()
+    if active_settings.deployment_mode == "web":
+        append_audit_log(
+            db,
+            actor_id=officer.id,
+            actor_username=officer.username,
+            actor_role=officer.role,
+            action="EVIDENCE_FOLDER_ASSIGNMENT_REJECTED",
+            resource_type="case",
+            resource_id=str(case.id),
+            case_id=case.id,
+            outcome="denied",
+            details={"reason": "web_mode_filesystem_path_blocked"},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Direct server filesystem folder paths are disabled in web deployment mode.",
+        )
     validation = validate_evidence_folder_path(
         folder_path,
         settings=settings,

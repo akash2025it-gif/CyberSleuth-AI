@@ -83,6 +83,9 @@ class EvidenceProcessingJob(Base):
     total_parsed_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_rejected_rows: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     total_warnings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    progress_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    current_file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(

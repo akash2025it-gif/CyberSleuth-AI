@@ -42,6 +42,23 @@ export interface EvidenceFileItem {
   discovered_at: string;
   verified_at: string | null;
   last_parsed_at: string | null;
+  intake_source?: string;
+  storage_backend?: string;
+  uploaded_by_id?: string | null;
+  uploaded_at?: string | null;
+}
+
+export interface UploadSkippedItem {
+  filename: string;
+  reason: string;
+  sha256_hash: string | null;
+}
+
+export interface EvidenceUploadResponse {
+  case_id: string;
+  uploaded_files: EvidenceFileItem[];
+  skipped_duplicates: UploadSkippedItem[];
+  rejected_files: UploadSkippedItem[];
 }
 
 export interface FolderScanResponse {
@@ -89,6 +106,9 @@ export interface ProcessingJobResponse {
   total_parsed_rows: number;
   total_rejected_rows: number;
   total_warnings: number;
+  progress_percent?: number;
+  current_file_name?: string | null;
+  retry_count?: number;
   error_summary: string | null;
   started_at: string;
   updated_at: string;

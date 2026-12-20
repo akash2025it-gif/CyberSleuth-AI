@@ -53,6 +53,7 @@ from app.services.cross_case_service import (
     list_case_indicators,
     register_case_indicator,
 )
+from app.services.sample_scenario_service import create_or_get_sample_upi_fraud_case
 
 router = APIRouter(prefix="/cases", tags=["cases"])
 
@@ -148,6 +149,20 @@ def post_create_case(
     case = create_case(db, officer=officer, payload=payload)
     _, activities = get_case_detail(db, case_id=case.id, officer=officer)
     return _to_detail(case, activities)
+
+
+@router.post("/sample-upi-fraud", response_model=CaseListItem, status_code=status.HTTP_201_CREATED)
+def post_sample_upi_fraud_case(
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.CASE_MANAGE)
+    ),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> CaseListItem:
+    """Create or open the synthetic UPI fraud investigation scenario using real parsers & storage."""
+    officer, _ = auth_ctx
+    case = create_or_get_sample_upi_fraud_case(db, officer=officer, settings=settings)
+    return _to_list_item(case)
 
 
 @router.get("/{case_id}", response_model=CaseDetailResponse)

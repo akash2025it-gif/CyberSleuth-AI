@@ -19,10 +19,12 @@ import {
   fetchCaseMemory,
   fetchCases,
   fetchEvidenceTimelineApi,
+  fetchFindingVerificationsApi,
   fetchIntelligenceOverviewApi,
   fetchInvestigationGuidanceApi,
   fetchLocalModelStatusApi,
   fetchRelationshipGraphApi,
+  saveFindingVerificationApi,
   sendInvestigationChatApi,
 } from "../../lib/api";
 import type {
@@ -31,32 +33,55 @@ import type {
 } from "../../types/auth";
 import type {
   EvidenceTimelineResponse,
+  FindingTargetKind,
+  FindingVerificationItem,
+  FindingVerificationStatus,
   GraphNodeType,
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
   LocalModelStatusResponse,
   RelationshipGraphResponse,
+  SourceCitationItem,
   TimelineEvidenceType,
 } from "../../types/intelligence";
 import { RelationshipGraphPanel } from "./RelationshipGraphPanel";
 
+export type IntelligenceTab = "analysis" | "timeline" | "graph" | "chat" | "guidance";
+
 interface IntelligenceWorkspaceViewProps {
   token: string;
   initialCaseId: string | null;
+  initialTab?: IntelligenceTab;
+  onTabChange?: (tab: IntelligenceTab) => void;
+  onOpenEvidence?: (caseId: string) => void;
   onOpenCases: () => void;
 }
 
-type IntelligenceTab = "analysis" | "timeline" | "graph" | "chat" | "guidance";
-
 export const IntelligenceWorkspaceView: React.FC<
   IntelligenceWorkspaceViewProps
-> = ({ token, initialCaseId, onOpenCases }) => {
+> = ({
+  token,
+  initialCaseId,
+  initialTab = "analysis",
+  onTabChange,
+  onOpenEvidence,
+  onOpenCases,
+}) => {
   const [cases, setCases] = useState<CaseListItem[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>(
     initialCaseId ?? "",
   );
-  const [activeTab, setActiveTab] = useState<IntelligenceTab>("analysis");
+  const [activeTab, setActiveTab] = useState<IntelligenceTab>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  const switchTab = (next: IntelligenceTab) => {
+    setActiveTab(next);
+    onTabChange?.(next);
+  };
 
   const [isLoadingCases, setIsLoadingCases] = useState(true);
   const [isLoadingData, setIsLoadingData] = useState(false);
@@ -104,6 +129,8 @@ export const IntelligenceWorkspaceView: React.FC<
   const [requireLlm, setRequireLlm] = useState(false);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [verifications, setVerifications] = useState<FindingVerificationItem[]>([]);
+  const [isSavingVerification, setIsSavingVerification] = useState(false);
 
   const loadCases = useCallback(async () => {
     setIsLoadingCases(true);
@@ -133,7 +160,7 @@ export const IntelligenceWorkspaceView: React.FC<
       setIsLoadingData(true);
       setError(null);
       try {
-        const [ovRes, guideRes, msRes, memRes] = await Promise.all([
+        const [ovRes, guideRes, msRes, memRes, verRes] = await Promise.all([
           fetchIntelligenceOverviewApi(token, cid, {
             startHour,
             endHour,
@@ -142,11 +169,13 @@ export const IntelligenceWorkspaceView: React.FC<
           fetchInvestigationGuidanceApi(token, cid),
           fetchLocalModelStatusApi(token, cid),
           fetchCaseMemory(token, cid),
+          fetchFindingVerificationsApi(token, cid).catch(() => []),
         ]);
         setOverview(ovRes);
         setGuidance(guideRes);
         setModelStatus(msRes);
         setChatHistory(memRes.messages);
+        setVerifications(verRes);
       } catch (err) {
         setError(
           err instanceof Error
@@ -182,6 +211,44 @@ export const IntelligenceWorkspaceView: React.FC<
     },
     [classificationFilter, graphSearch, minWeight, selectedNodeTypes, token],
   );
+
+  const handleVerifyFinding = async (params: {
+    targetKey: string;
+    targetKind: FindingTargetKind;
+    targetLabel: string;
+    status: FindingVerificationStatus;
+    notes?: string;
+    sources: SourceCitationItem[];
+  }) => {
+    if (!selectedCaseId) return;
+    setIsSavingVerification(true);
+    setError(null);
+    try {
+      const saved = await saveFindingVerificationApi(token, selectedCaseId, {
+        target_key: params.targetKey,
+        target_kind: params.targetKind,
+        target_label: params.targetLabel,
+        status: params.status,
+        notes: params.notes || undefined,
+        supporting_evidence_refs: params.sources.map((s) => ({
+          filename: s.filename,
+          raw_reference: s.raw_reference,
+          record_type: s.record_type,
+          sha256_prefix: s.sha256_prefix ?? null,
+        })),
+      });
+      setVerifications((prev) => {
+        const rest = prev.filter((v) => v.target_key !== saved.target_key);
+        return [saved, ...rest];
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to save officer verification.",
+      );
+    } finally {
+      setIsSavingVerification(false);
+    }
+  };
 
   const loadTimeline = useCallback(
     async (cid: string) => {
@@ -304,10 +371,10 @@ export const IntelligenceWorkspaceView: React.FC<
       </header>
 
       {modelStatus && (
-        <div className="px-4 py-2.5 rounded-md bg-obsidian text-ivory border border-stone/25 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <Cpu className="h-4 w-4 text-champagne shrink-0" aria-hidden="true" />
-            <span>{modelStatus.status_message}</span>
+        <div className="px-3.5 py-2 rounded-sm bg-paper border border-stone/35 flex flex-wrap items-center justify-between gap-2 text-[11px] text-obsidian/80">
+          <div className="flex items-center gap-2 min-w-0">
+            <Cpu className="h-3.5 w-3.5 text-champagne-ink shrink-0" aria-hidden="true" />
+            <span className="truncate">{modelStatus.status_message}</span>
           </div>
           <Badge tone={modelStatus.llm_available ? "accent" : "warning"} mono>
             {modelStatus.llm_available
@@ -352,7 +419,7 @@ export const IntelligenceWorkspaceView: React.FC<
                 <button
                   key={tabKey}
                   type="button"
-                  onClick={() => setActiveTab(tabKey)}
+                  onClick={() => switchTab(tabKey)}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-sm text-xs font-medium transition-colors ${
                     activeTab === tabKey
                       ? "bg-[#672323] text-ivory"
@@ -586,6 +653,62 @@ export const IntelligenceWorkspaceView: React.FC<
                           <p className="text-[11px] font-mono text-crimson">
                             Sources: {corr.citations.map((ct) => ct.raw_reference).join(" ↔ ")}
                           </p>
+                          {(() => {
+                            const corrKey = `correlation:${corr.correlation_type}:${i}`;
+                            const existingVer = verifications.find((v) => v.target_key === corrKey);
+                            return (
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-stone/25">
+                                <Badge
+                                  tone={
+                                    existingVer?.status === "verified"
+                                      ? "accent"
+                                      : existingVer?.status === "rejected"
+                                        ? "critical"
+                                        : "warning"
+                                  }
+                                  mono
+                                >
+                                  {existingVer
+                                    ? `OFFICER: ${existingVer.status.toUpperCase()}`
+                                    : "PENDING VERIFICATION"}
+                                </Badge>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={isSavingVerification}
+                                    onClick={() =>
+                                      void handleVerifyFinding({
+                                        targetKey: corrKey,
+                                        targetKind: "correlation",
+                                        targetLabel: corr.title,
+                                        status: "verified",
+                                        sources: corr.citations,
+                                      })
+                                    }
+                                    className="px-2 py-0.5 rounded-sm bg-crimson text-ivory text-[11px] hover:bg-crimson/90 disabled:opacity-50"
+                                  >
+                                    Verify
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isSavingVerification}
+                                    onClick={() =>
+                                      void handleVerifyFinding({
+                                        targetKey: corrKey,
+                                        targetKind: "correlation",
+                                        targetLabel: corr.title,
+                                        status: "rejected",
+                                        sources: corr.citations,
+                                      })
+                                    }
+                                    className="px-2 py-0.5 rounded-sm bg-ivory border border-stone/45 text-obsidian text-[11px] hover:bg-white disabled:opacity-50"
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
                       ))}
                     </div>
@@ -744,11 +867,18 @@ export const IntelligenceWorkspaceView: React.FC<
                             Chronological Event Sequence ({timeline.crime_number})
                           </h3>
                           <ol className="border-l-2 border-champagne pl-4 space-y-3 ml-2">
-                            {timeline.events.map((ev) => (
-                              <li
-                                key={ev.event_id}
-                                className="relative p-3.5 rounded-sm bg-white border border-stone/35 space-y-1.5"
-                              >
+                            {timeline.events.map((ev) => {
+                              const accentBorder =
+                                ev.evidence_type === "bank"
+                                  ? "border-l-burgundy"
+                                  : ev.evidence_type === "ipdr"
+                                    ? "border-l-champagne"
+                                    : "border-l-obsidian";
+                              return (
+                                <li
+                                  key={ev.event_id}
+                                  className={`relative p-3.5 rounded-sm bg-paper border border-stone/35 border-l-4 ${accentBorder} shadow-sm space-y-1.5`}
+                                >
                                 <span
                                   aria-hidden="true"
                                   className="absolute -left-[23px] top-4 h-2.5 w-2.5 rounded-full bg-champagne border-2 border-ivory"
@@ -785,8 +915,9 @@ export const IntelligenceWorkspaceView: React.FC<
                                   Source: {ev.raw_reference}
                                   {ev.sha256_prefix ? ` (SHA-256 ${ev.sha256_prefix}...)` : ""}
                                 </p>
-                              </li>
-                            ))}
+                                </li>
+                              );
+                            })}
                           </ol>
                         </div>
                       )}
@@ -843,11 +974,17 @@ export const IntelligenceWorkspaceView: React.FC<
               classificationFilter={classificationFilter}
               minWeight={minWeight}
               searchQuery={graphSearch}
+              verifications={verifications}
+              isSavingVerification={isSavingVerification}
               onToggleNodeType={handleToggleNodeType}
               onChangeClassification={setClassificationFilter}
               onChangeMinWeight={setMinWeight}
               onChangeSearch={setGraphSearch}
               onApplyFilters={() => void loadGraph(activeCase.id)}
+              onVerifyFinding={(p) => void handleVerifyFinding(p)}
+              onOpenEvidence={
+                onOpenEvidence ? () => onOpenEvidence(activeCase.id) : undefined
+              }
             />
           )}
 
@@ -1168,6 +1305,46 @@ export const IntelligenceWorkspaceView: React.FC<
                         <li key={i}>{s}</li>
                       ))}
                     </ul>
+                  </div>
+
+                  <div className="p-4 rounded-md bg-ivory/75 border border-stone/35 space-y-2">
+                    <h3 className="text-sm font-semibold text-obsidian">
+                      Officer Verification Decisions ({verifications.length})
+                    </h3>
+                    {verifications.length === 0 ? (
+                      <p className="text-xs text-obsidian/70">
+                        No findings verified or rejected yet. Select any entity or edge in the Relationship Graph or correlation card to record your verification decision.
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {verifications.map((v) => (
+                          <div
+                            key={v.id}
+                            className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs flex items-center justify-between gap-2"
+                          >
+                            <div>
+                              <p className="font-semibold text-obsidian">{v.target_label}</p>
+                              <p className="text-[11px] text-obsidian/65">
+                                {v.verified_by_name} &bull; {new Date(v.verified_at).toLocaleString()}
+                                {v.notes ? ` • "${v.notes}"` : ""}
+                              </p>
+                            </div>
+                            <Badge
+                              tone={
+                                v.status === "verified"
+                                  ? "accent"
+                                  : v.status === "rejected"
+                                    ? "critical"
+                                    : "warning"
+                              }
+                              mono
+                            >
+                              {v.status.toUpperCase()}
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="p-4 rounded-md bg-ivory/75 border border-stone/35 space-y-2">

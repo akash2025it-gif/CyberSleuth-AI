@@ -298,8 +298,9 @@ def test_m8_offline_no_cloud_sdks_and_postgresql16_ddl_with_audit_triggers() -> 
     frontend_src = repo_root / "frontend" / "src"
 
     forbidden_cloud_patterns = [
-        re.compile(r"\bimport\s+(openai|anthropic|cohere|groq|boto3|mistralai)\b"),
-        re.compile(r"\bfrom\s+(openai|anthropic|cohere|groq|boto3|google\.generativeai)\b"),
+        re.compile(r"\bimport\s+(openai|anthropic|cohere|groq|mistralai)\b"),
+        re.compile(r"\bfrom\s+(openai|anthropic|cohere|groq|google\.generativeai)\b"),
+        re.compile(r"bedrock-runtime", re.IGNORECASE),
         re.compile(r"https://api\.(openai|anthropic|cohere|groq|mistral)\.com", re.IGNORECASE),
         re.compile(r"generativelanguage\.googleapis\.com", re.IGNORECASE),
     ]

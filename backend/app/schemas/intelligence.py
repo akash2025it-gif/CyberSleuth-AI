@@ -328,3 +328,30 @@ class EvidenceTimelineResponse(BaseModel):
     missing_timestamp_notice: str | None = None
     events: list[TimelineEventItem] = Field(default_factory=list)
     undated_events: list[TimelineEventItem] = Field(default_factory=list)
+
+
+FindingTargetKind = Literal["node", "edge", "correlation"]
+FindingVerificationStatus = Literal["verified", "rejected", "pending"]
+
+
+class FindingVerificationUpsertRequest(BaseModel):
+    target_key: str = Field(..., min_length=3, max_length=256)
+    target_kind: FindingTargetKind
+    target_label: str = Field(..., min_length=1, max_length=256)
+    status: FindingVerificationStatus
+    notes: str | None = Field(default=None, max_length=2000)
+    supporting_evidence_refs: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class FindingVerificationItem(BaseModel):
+    id: uuid.UUID
+    case_id: uuid.UUID
+    target_key: str
+    target_kind: FindingTargetKind
+    target_label: str
+    status: FindingVerificationStatus
+    notes: str | None = None
+    supporting_evidence_refs: list[dict[str, Any]] = Field(default_factory=list)
+    verified_by_name: str
+    verified_at: datetime
+    updated_at: datetime

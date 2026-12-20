@@ -21,10 +21,12 @@ import {
 } from "../../lib/api";
 import type { AuthResponse, SetupStatus } from "../../types/auth";
 import type { SystemHealth } from "../../types/system";
+import { isBrowserWebMode } from "../../lib/runtime";
 
 const REMEMBERED_USERNAME_KEY = "cybersleuth_remembered_username";
 
 function readRememberedUsername(): string {
+  if (isBrowserWebMode()) return "";
   try {
     if (typeof window !== "undefined" && typeof window.localStorage?.getItem === "function") {
       return window.localStorage.getItem(REMEMBERED_USERNAME_KEY) || "";
@@ -36,6 +38,7 @@ function readRememberedUsername(): string {
 }
 
 function writeRememberedUsername(username: string | null): void {
+  if (isBrowserWebMode()) return;
   try {
     if (typeof window === "undefined" || typeof window.localStorage?.setItem !== "function") {
       return;
@@ -117,7 +120,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         setErrorMessage(err.message);
       } else {
         setErrorMessage(
-          "Unable to reach local CyberSleuth AI backend service on 127.0.0.1:8741.",
+          isBrowserWebMode()
+            ? "Unable to reach CyberSleuth AI backend service."
+            : "Unable to reach local CyberSleuth AI backend service on 127.0.0.1:8741.",
         );
       }
     } finally {
@@ -278,7 +283,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <AlertBanner
                 tone="critical"
                 title="Local Backend Service Unreachable"
-                message="Start the FastAPI backend on 127.0.0.1:8741 before signing in."
+                message={
+                  isBrowserWebMode()
+                    ? "Unable to connect to the CyberSleuth AI API server. Verify server availability before signing in."
+                    : "Start the FastAPI backend on 127.0.0.1:8741 before signing in."
+                }
               />
             )}
 

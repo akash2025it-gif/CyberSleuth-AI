@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response, status
 
 from app.ai.local_llm import inspect_local_model_status
 from app.core.config import get_settings
@@ -36,3 +36,22 @@ def get_health() -> HealthResponse:
         active_model_filename=ms.active_model_filename,
         timestamp_utc=datetime.now(timezone.utc),
     )
+
+
+@router.get("/health/ready")
+def get_readiness(response: Response) -> dict[str, str]:
+    """Readiness probe returning HTTP 503 when database is unconfigured or unreachable."""
+    settings = get_settings()
+    db_ok, db_status = check_database_connection(settings.database_url)
+    if not db_ok:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {
+            "status": "not_ready",
+            "database_status": db_status,
+            "deployment_mode": settings.deployment_mode,
+        }
+    return {
+        "status": "ready",
+        "database_status": db_status,
+        "deployment_mode": settings.deployment_mode,
+    }

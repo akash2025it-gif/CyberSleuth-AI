@@ -45,6 +45,7 @@ from app.parsers.document_parser import (
 from app.parsers.ipdr_parser import parse_ipdr_file
 from app.services.audit_service import append_audit_log
 from app.services.case_service import _get_isolated_case, _record_case_activity
+from app.services.evidence_service import resolve_evidence_file_path
 
 
 def _clear_prior_file_outputs(db: Session, *, evidence_file_id: uuid.UUID) -> None:
@@ -135,29 +136,28 @@ def _bulk_insert_rejected_chunk(
 def _process_single_file(
     db: Session,
     *,
-    case_id: uuid.UUID,
-    folder_root: Path,
+    case: Any,
     job: EvidenceProcessingJob,
     ev: EvidenceFile,
+    settings: Settings | None = None,
 ) -> tuple[bool, int, int, int, int]:
     """
     Process a single EvidenceFile inside an isolated unit of work.
     Returns (succeeded, rows_read, parsed_count, rejected_count, warnings_count).
     """
     now = datetime.now(timezone.utc)
-    candidate = folder_root / ev.relative_path
+    case_id = case.id
 
     # Pre-parse integrity verification (FR-4.1 / FR-4.2)
-    if not candidate.exists():
-        ev.integrity_status = IntegrityStatus.MISSING.value
-        ev.processing_status = EvidenceProcessingStatus.FAILED.value
-        ev.error_message = f"Evidence file missing on disk: '{ev.relative_path}'."
-        ev.verified_at = now
-        db.commit()
-        return False, 0, 0, 0, 1
-
     try:
-        resolved_path = ensure_path_inside_folder(candidate, folder_root)
+        resolved_path = resolve_evidence_file_path(case, ev, settings=settings)
+        if not resolved_path.exists():
+            ev.integrity_status = IntegrityStatus.MISSING.value
+            ev.processing_status = EvidenceProcessingStatus.FAILED.value
+            ev.error_message = f"Evidence file missing on disk: '{ev.original_filename}'."
+            ev.verified_at = now
+            db.commit()
+            return False, 0, 0, 0, 1
         live_hash = compute_file_sha256(resolved_path)
     except Exception as exc:
         ev.integrity_status = IntegrityStatus.MISMATCH.value
@@ -328,6 +328,7 @@ def _run_job_loop(
     case_id: uuid.UUID,
     officer: User,
     job_id: uuid.UUID,
+    settings: Settings | None = None,
 ) -> EvidenceProcessingJob:
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
     job = db.get(EvidenceProcessingJob, job_id)
@@ -336,13 +337,6 @@ def _run_job_loop(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Processing job not found.",
         )
-
-    if not case.evidence_folder_path:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Case has no assigned evidence folder.",
-        )
-    folder_root = Path(case.evidence_folder_path).resolve(strict=True)
 
     job.status = ProcessingJobStatus.RUNNING.value
     job.updated_at = datetime.now(timezone.utc)
@@ -361,15 +355,20 @@ def _run_job_loop(
             job.total_warnings += 1
             completed_ids.add(fid_str)
             job.completed_file_ids_json = sorted(completed_ids)
+            if job.total_files > 0:
+                job.progress_percent = min(99, int(len(completed_ids) * 100 / job.total_files))
             db.commit()
             continue
 
+        job.current_file_name = ev.original_filename
+        db.commit()
+
         ok, rows_read, parsed_count, rejected_count, warns_count = _process_single_file(
             db,
-            case_id=case.id,
-            folder_root=folder_root,
+            case=case,
             job=job,
             ev=ev,
+            settings=settings,
         )
 
         # Re-fetch job cleanly in case _process_single_file rolled back
@@ -385,13 +384,18 @@ def _run_job_loop(
         job.total_parsed_rows += parsed_count
         job.total_rejected_rows += rejected_count
         job.total_warnings += warns_count
+        if job.total_files > 0:
+            job.progress_percent = min(99, int(len(completed_ids) * 100 / job.total_files))
         job.updated_at = datetime.now(timezone.utc)
         db.commit()
 
     job = db.get(EvidenceProcessingJob, job_id)  # type: ignore[assignment]
     job.completed_at = datetime.now(timezone.utc)
+    job.current_file_name = None
+    job.progress_percent = 100
     if job.failed_files == job.total_files and job.total_files > 0:
         job.status = ProcessingJobStatus.FAILED.value
+        job.error_summary = "All selected files failed validation or parsing. Review file import reports."
     elif job.failed_files > 0 or job.total_rejected_rows > 0 or job.total_warnings > 0:
         job.status = ProcessingJobStatus.COMPLETED_WITH_WARNINGS.value
     else:
@@ -438,7 +442,7 @@ def _run_job_loop(
     return job
 
 
-def start_evidence_processing(
+def create_queued_processing_job(
     db: Session,
     *,
     case_id: uuid.UUID,
@@ -446,12 +450,27 @@ def start_evidence_processing(
     confirm_processing: bool,
     file_ids: list[uuid.UUID] | None = None,
 ) -> EvidenceProcessingJob:
-    """Validate explicit investigator confirmation and run resumable parsing on selected files."""
+    """Validate selection, guard against duplicate active jobs, and persist a QUEUED job."""
     case = _get_isolated_case(db, case_id=case_id, officer=officer)
     if not confirm_processing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Explicit investigator confirmation (confirm_processing=true) is required before parsing.",
+        )
+
+    active_job = db.execute(
+        select(EvidenceProcessingJob).where(
+            EvidenceProcessingJob.case_id == case.id,
+            EvidenceProcessingJob.job_type == ProcessingJobType.PARSE.value,
+            EvidenceProcessingJob.status.in_(
+                [ProcessingJobStatus.QUEUED.value, ProcessingJobStatus.RUNNING.value]
+            ),
+        )
+    ).scalar_one_or_none()
+    if active_job is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An evidence processing job is already queued or running for this case.",
         )
 
     stmt = select(EvidenceFile).where(EvidenceFile.case_id == case.id)
@@ -490,6 +509,7 @@ def start_evidence_processing(
         selected_file_ids_json=[str(f.id) for f in target_files],
         completed_file_ids_json=[],
         total_files=len(target_files),
+        progress_percent=0,
     )
     db.add(job)
     db.flush()
@@ -507,7 +527,108 @@ def start_evidence_processing(
         details={"file_count": len(target_files)},
     )
     db.commit()
-    return _run_job_loop(db, case_id=case.id, officer=officer, job_id=job.id)
+    db.refresh(job)
+    return job
+
+
+def start_evidence_processing(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    officer: User,
+    confirm_processing: bool,
+    file_ids: list[uuid.UUID] | None = None,
+    settings: Settings | None = None,
+) -> EvidenceProcessingJob:
+    """Validate explicit investigator confirmation and run resumable parsing on selected files."""
+    job = create_queued_processing_job(
+        db,
+        case_id=case_id,
+        officer=officer,
+        confirm_processing=confirm_processing,
+        file_ids=file_ids,
+    )
+    return _run_job_loop(db, case_id=case_id, officer=officer, job_id=job.id, settings=settings)
+
+
+def get_case_job_status(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    job_id: uuid.UUID,
+    officer: User,
+) -> EvidenceProcessingJob:
+    """Return case-isolated job status and progress without exposing server paths."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    job = db.get(EvidenceProcessingJob, job_id)
+    if job is None or job.case_id != case.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Processing job not found for this case.",
+        )
+    return job
+
+
+def prepare_retry_case_job(
+    db: Session,
+    *,
+    case_id: uuid.UUID,
+    job_id: uuid.UUID,
+    officer: User,
+) -> EvidenceProcessingJob:
+    """Prepare an eligible failed or interrupted job for safe retry without duplicating completed files."""
+    case = _get_isolated_case(db, case_id=case_id, officer=officer)
+    job = db.get(EvidenceProcessingJob, job_id)
+    if job is None or job.case_id != case.id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Processing job not found for this case.",
+        )
+    if job.status in {ProcessingJobStatus.QUEUED.value, ProcessingJobStatus.RUNNING.value}:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Processing job is already queued or running.",
+        )
+    if job.status == ProcessingJobStatus.COMPLETED.value:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Completed processing job does not require retry.",
+        )
+
+    completed_set = {str(fid) for fid in (job.completed_file_ids_json or [])}
+    succeeded_ids: list[str] = []
+    for fid_str in completed_set:
+        ev = db.get(EvidenceFile, uuid.UUID(fid_str))
+        if ev is not None and ev.case_id == case.id and ev.processing_status in {
+            EvidenceProcessingStatus.PARSED.value,
+            EvidenceProcessingStatus.PARSED_WITH_WARNINGS.value,
+        }:
+            succeeded_ids.append(fid_str)
+
+    job.completed_file_ids_json = sorted(succeeded_ids)
+    job.completed_files = len(succeeded_ids)
+    job.failed_files = 0
+    job.error_summary = None
+    job.retry_count = int(job.retry_count or 0) + 1
+    job.status = ProcessingJobStatus.QUEUED.value
+    job.completed_at = None
+    job.updated_at = datetime.now(timezone.utc)
+
+    append_audit_log(
+        db,
+        actor_id=officer.id,
+        actor_username=officer.username,
+        actor_role=officer.role,
+        action="EVIDENCE_PROCESSING_RETRIED",
+        resource_type="processing_job",
+        resource_id=str(job.id),
+        case_id=case.id,
+        outcome="success",
+        details={"retry_count": job.retry_count, "preserved_completed_files": len(succeeded_ids)},
+    )
+    db.commit()
+    db.refresh(job)
+    return job
 
 
 def resume_evidence_processing_job(
@@ -601,9 +722,6 @@ def trigger_explicit_ocr(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Explicit confirmation (confirm_ocr=true) is required to run optional OCR.",
         )
-    if not case.evidence_folder_path:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No folder assigned.")
-    folder_root = Path(case.evidence_folder_path).resolve(strict=True)
 
     targets = list(
         db.execute(
@@ -640,7 +758,7 @@ def trigger_explicit_ocr(
             unsupported_count += 1
             continue
 
-        resolved = ensure_path_inside_folder(folder_root / ev.relative_path, folder_root)
+        resolved = resolve_evidence_file_path(case, ev, settings=cfg)
         if compute_file_sha256(resolved) != ev.sha256_hash:
             ev.integrity_status = IntegrityStatus.MISMATCH.value
             ev.ocr_status = "failed"

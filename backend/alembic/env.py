@@ -9,6 +9,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import get_settings
 from app.db.base import Base
+from app.db.session import normalize_database_url
 import app.models  # noqa: F401  Ensure all models register on Base.metadata
 
 config = context.config
@@ -23,11 +24,11 @@ def get_database_url() -> str:
     """Resolve database URL from settings (.env) or Alembic -x override."""
     x_args = context.get_x_argument(as_dictionary=True)
     if "database_url" in x_args:
-        return x_args["database_url"]
+        return normalize_database_url(x_args["database_url"])
     url = get_settings().database_url
     if not url:
         raise RuntimeError("DATABASE_URL is required to run Alembic migrations.")
-    return url
+    return normalize_database_url(url)
 
 
 def run_migrations_offline() -> None:

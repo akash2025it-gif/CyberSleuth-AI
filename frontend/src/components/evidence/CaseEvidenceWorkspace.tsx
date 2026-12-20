@@ -11,22 +11,27 @@ import {
   RotateCcw,
   ScanText,
   ShieldCheck,
+  Upload,
   X,
 } from "lucide-react";
 import { AlertBanner, Badge, Button, EmptyState } from "../ui";
 import {
   fetchFileImportReportApi,
   fetchParsedRecordsApi,
+  getProcessingJobStatusApi,
   listEvidenceFilesApi,
   listProcessingJobsApi,
   processEvidenceApi,
   resumeProcessingJobApi,
+  retryProcessingJobApi,
   reviewOcrExtractApi,
   scanEvidenceFolderApi,
   triggerOptionalOcrApi,
   updateEvidenceSelectionApi,
+  uploadEvidenceFilesApi,
   verifyEvidenceIntegrityApi,
 } from "../../lib/api";
+import { isBrowserWebMode, isDesktopElectronMode } from "../../lib/runtime";
 import type {
   EvidenceCategory,
   EvidenceFileItem,
@@ -100,6 +105,10 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
 
   const [isLoading, setIsLoading] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [uploadWarnings, setUploadWarnings] = useState<string[]>([]);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRunningOcr, setIsRunningOcr] = useState(false);
@@ -260,16 +269,80 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
     }
   };
 
+  const pollJobUntilSettled = useCallback(
+    async (initialJob: ProcessingJobResponse): Promise<ProcessingJobResponse> => {
+      let current = initialJob;
+      let attempts = 0;
+      while (
+        (current.status === "queued" || current.status === "running") &&
+        attempts < 120
+      ) {
+        await new Promise((resolve) => window.setTimeout(resolve, 400));
+        current = await getProcessingJobStatusApi(token, caseId, current.id);
+        setJobs((prev) => {
+          const rest = prev.filter((j) => j.id !== current.id);
+          return [current, ...rest];
+        });
+        attempts += 1;
+      }
+      return current;
+    },
+    [caseId, token],
+  );
+
+  const handleBrowserUploadFiles = async (selectedList: FileList | File[]) => {
+    const fileArr = Array.from(selectedList);
+    if (fileArr.length === 0) return;
+    setIsUploading(true);
+    setUploadProgress(0);
+    setError(null);
+    setStatusMessage(null);
+    setUploadWarnings([]);
+    try {
+      const res = await uploadEvidenceFilesApi(token, caseId, fileArr, (pct) => {
+        setUploadProgress(pct);
+      });
+      const warningsList: string[] = [];
+      for (const dup of res.skipped_duplicates) {
+        warningsList.push(`Duplicate skipped: ${dup.filename} (${dup.reason})`);
+      }
+      for (const rej of res.rejected_files) {
+        warningsList.push(`Rejected: ${rej.filename} (${rej.reason})`);
+      }
+      setUploadWarnings(warningsList);
+      await loadWorkspace();
+      if (res.uploaded_files.length > 0) {
+        setStatusMessage(
+          `Uploaded ${res.uploaded_files.length} file(s) to private case storage with SHA-256 verification. Review categories and confirm parsing below.`,
+        );
+      } else if (warningsList.length > 0) {
+        setError(warningsList[0]);
+      }
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Evidence upload failed.");
+    } finally {
+      setIsUploading(false);
+      setIsDragging(false);
+    }
+  };
+
   const handleConfirmProcess = async () => {
     setIsProcessing(true);
     setError(null);
     setStatusMessage(null);
     try {
-      const job = await processEvidenceApi(token, caseId, {
+      const initialJob = await processEvidenceApi(token, caseId, {
         confirm_processing: true,
         file_ids: selectedSupportedFiles.map((f) => f.id),
+        async_mode: isBrowserWebMode(),
       });
       setShowConfirmParseModal(false);
+      setJobs((prev) => [initialJob, ...prev.filter((j) => j.id !== initialJob.id)]);
+      const job =
+        initialJob.status === "queued" || initialJob.status === "running"
+          ? await pollJobUntilSettled(initialJob)
+          : initialJob;
       await loadWorkspace();
       await loadParsedRecords(recordTab);
       setStatusMessage(
@@ -278,6 +351,26 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
       onDataChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Batch processing failed.");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleRetryJob = async (jobId: string) => {
+    setIsProcessing(true);
+    setError(null);
+    try {
+      const retried = await retryProcessingJobApi(token, caseId, jobId);
+      setJobs((prev) => [retried, ...prev.filter((j) => j.id !== retried.id)]);
+      const settled = await pollJobUntilSettled(retried);
+      await loadWorkspace();
+      await loadParsedRecords(recordTab);
+      setStatusMessage(
+        `Retried job ${settled.status}: ${settled.completed_files}/${settled.total_files} file(s), ${settled.total_parsed_rows} total parsed.`,
+      );
+      onDataChanged?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to retry job.");
     } finally {
       setIsProcessing(false);
     }
@@ -381,7 +474,7 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
 
   const latestJob = jobs[0] ?? null;
 
-  if (!evidenceFolderPath) {
+  if (!evidenceFolderPath && isDesktopElectronMode() && files.length === 0) {
     return (
       <EmptyState
         surface="ivory"
@@ -399,27 +492,92 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
 
   return (
     <div className="space-y-5">
+      {/* Browser Private Evidence Upload Panel */}
+      {isBrowserWebMode() && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files?.length) {
+              void handleBrowserUploadFiles(e.dataTransfer.files);
+            }
+          }}
+          className={`p-5 rounded-md border-2 border-dashed transition-colors ${
+            isDragging
+              ? "border-crimson bg-crimson/5"
+              : "border-stone/50 bg-ivory/60"
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <Upload className="h-5 w-5 text-crimson mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <h3 className="text-sm font-semibold text-obsidian">
+                  Upload Evidence Files to Private Case Storage
+                </h3>
+                <p className="text-xs text-obsidian/70 mt-0.5">
+                  Drag and drop CDR, IPDR, CAF, bank statements, PDFs, or scanned images. SHA-256
+                  is computed on upload; parsing only starts after your explicit confirmation.
+                </p>
+              </div>
+            </div>
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded bg-[#672323] hover:bg-[#531B1B] text-ivory text-xs font-medium cursor-pointer">
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isUploading ? `Uploading (${uploadProgress}%)…` : "Select Evidence Files"}</span>
+              <input
+                type="file"
+                multiple
+                disabled={isUploading}
+                className="sr-only"
+                aria-label="Upload evidence files"
+                onChange={(e) => {
+                  if (e.target.files?.length) {
+                    void handleBrowserUploadFiles(e.target.files);
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </label>
+          </div>
+          {isUploading && (
+            <div className="mt-3 w-full bg-stone/30 rounded-full h-2 overflow-hidden">
+              <div
+                className="bg-crimson h-2 transition-all"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Action Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-md bg-ivory/80 border border-stone/40">
         <div className="space-y-0.5 min-w-0">
           <p className="text-[11px] font-mono uppercase tracking-wider text-obsidian/60">
-            Read-Only Evidence Source Folder
+            {evidenceFolderPath ? "Read-Only Evidence Source Folder" : "Private Case Evidence Workspace"}
           </p>
           <p className="text-xs font-mono text-obsidian truncate">
-            {evidenceFolderPath}
+            {evidenceFolderPath ?? "Server-managed private storage (SHA-256 verified)"}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="ivory"
-            size="sm"
-            isLoading={isScanning}
-            leftIcon={<FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />}
-            onClick={() => void handleScanFolder()}
-          >
-            Scan Folder
-          </Button>
+          {evidenceFolderPath && (
+            <Button
+              variant="ivory"
+              size="sm"
+              isLoading={isScanning}
+              leftIcon={<FolderSearch className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => void handleScanFolder()}
+            >
+              Scan Folder
+            </Button>
+          )}
           <Button
             variant="ivory"
             size="sm"
@@ -458,6 +616,14 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
         <AlertBanner tone="success" title="Evidence Status" message={statusMessage} />
       )}
 
+      {uploadWarnings.length > 0 && (
+        <AlertBanner
+          tone="warning"
+          title={`Upload Validation Notices (${uploadWarnings.length})`}
+          message={uploadWarnings.slice(0, 4).join(" | ")}
+        />
+      )}
+
       {scanWarnings.length > 0 && (
         <AlertBanner
           tone="warning"
@@ -492,21 +658,44 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
             <span className="text-obsidian/80 font-mono">
               Read: {latestJob.total_rows_read} • Parsed: {latestJob.total_parsed_rows} • Rejected:{" "}
               {latestJob.total_rejected_rows}
+              {typeof latestJob.progress_percent === "number" && (
+                <> • Progress: {latestJob.progress_percent}%</>
+              )}
             </span>
+            {latestJob.current_file_name && (
+              <span className="text-obsidian/70 font-mono">
+                Active: {latestJob.current_file_name}
+              </span>
+            )}
           </div>
-          {(latestJob.status === "interrupted" ||
-            latestJob.status === "failed" ||
-            latestJob.completed_files < latestJob.total_files) && (
-            <Button
-              variant="ivory"
-              size="sm"
-              isLoading={isProcessing}
-              leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
-              onClick={() => void handleResumeJob(latestJob.id)}
-            >
-              Resume Job
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {latestJob.status === "failed" && (
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={isProcessing}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => void handleRetryJob(latestJob.id)}
+              >
+                Retry Job
+              </Button>
+            )}
+            {(latestJob.status === "interrupted" ||
+              (latestJob.status !== "failed" &&
+                latestJob.status !== "queued" &&
+                latestJob.status !== "running" &&
+                latestJob.completed_files < latestJob.total_files)) && (
+              <Button
+                variant="ivory"
+                size="sm"
+                isLoading={isProcessing}
+                leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+                onClick={() => void handleResumeJob(latestJob.id)}
+              >
+                Resume Job
+              </Button>
+            )}
+          </div>
         </div>
       )}
 

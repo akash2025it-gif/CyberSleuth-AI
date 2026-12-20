@@ -40,6 +40,23 @@ class EvidenceFileItem(BaseModel):
     discovered_at: datetime
     verified_at: datetime | None = None
     last_parsed_at: datetime | None = None
+    intake_source: str = "local_folder"
+    storage_backend: str = "local_folder"
+    uploaded_by_id: uuid.UUID | None = None
+    uploaded_at: datetime | None = None
+
+
+class UploadSkippedItem(BaseModel):
+    filename: str
+    reason: str
+    sha256_hash: str | None = None
+
+
+class EvidenceUploadResponse(BaseModel):
+    case_id: uuid.UUID
+    uploaded_files: list[EvidenceFileItem] = Field(default_factory=list)
+    skipped_duplicates: list[UploadSkippedItem] = Field(default_factory=list)
+    rejected_files: list[UploadSkippedItem] = Field(default_factory=list)
 
 
 class FolderScanResponse(BaseModel):
@@ -84,6 +101,10 @@ class ProcessEvidenceRequest(BaseModel):
         description="Investigator must explicitly confirm before any file parsing runs.",
     )
     file_ids: list[uuid.UUID] | None = None
+    async_mode: bool = Field(
+        default=False,
+        description="When true, enqueue processing on the persistent background worker and return immediately.",
+    )
 
 
 class OcrTriggerRequest(BaseModel):
@@ -126,6 +147,9 @@ class ProcessingJobResponse(BaseModel):
     total_parsed_rows: int
     total_rejected_rows: int
     total_warnings: int
+    progress_percent: int = 0
+    current_file_name: str | None = None
+    retry_count: int = 0
     error_summary: str | None = None
     started_at: datetime
     updated_at: datetime

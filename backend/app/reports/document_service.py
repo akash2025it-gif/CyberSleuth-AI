@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.ai.retrieval import sanitize_untrusted_evidence_text
 from app.core.config import Settings, get_settings
 from app.intelligence.guidance_service import generate_investigation_guidance
+from app.intelligence.verification_service import list_finding_verifications
 from app.models.evidence import EvidenceFile
 from app.models.reports import GeneratedDocument
 from app.models.user import User
@@ -216,10 +217,12 @@ def _gather_case_document_context(
         req, has_evidence=has_evidence, has_description=bool((case.description or "").strip())
     )
     required_missing = [m for m in missing_fields if m.required]
+    verifications = list_finding_verifications(db, case_id=case.id, officer=officer)
 
     return {
         "case": case,
         "guidance": guidance,
+        "verifications": verifications,
         "source_hashes": source_hashes,
         "citations": citations,
         "suggested_title": suggested_title,
@@ -287,6 +290,15 @@ def _compose_sections(ctx: dict[str, Any], req: ReportPreviewRequest, officer: U
 
     body_sections.append(("Case Executive Summary", [guidance.executive_summary]))
     body_sections.append(("Evidence-Grounded Findings & Citations", findings_lines))
+
+    verifications = ctx.get("verifications") or []
+    if verifications:
+        ver_lines = [
+            f"[{v.status.upper()}] ({v.target_kind}) {v.target_label} — Reviewed by {v.verified_by_name} on {v.verified_at.strftime('%Y-%m-%d %H:%M UTC')}"
+            + (f" | Notes: {v.notes}" if v.notes else "")
+            for v in verifications
+        ]
+        body_sections.append(("Officer Verification Decisions", ver_lines))
 
     if notes:
         body_sections.append(("Investigator Notes", [notes]))
@@ -517,6 +529,11 @@ def generate_case_document(
         )
 
     cfg = settings or get_settings()
+    if cfg.deployment_mode == "web" and req.template_path:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Arbitrary server template_path values are disabled in web deployment mode.",
+        )
     ctx = _gather_case_document_context(db, case_id=case_id, officer=officer, req=req)
     required_missing = [m for m in ctx["missing_fields"] if m.required]
     if required_missing and not req.acknowledge_missing_fields:

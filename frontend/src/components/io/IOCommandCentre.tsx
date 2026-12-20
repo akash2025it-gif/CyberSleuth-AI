@@ -35,6 +35,8 @@ interface IOCommandCentreProps {
   onNavigate: (route: AppRouteKey) => void;
   onOpenCase: (caseId: string) => void;
   onCreateNewCase: () => void;
+  onOpenSampleCase?: () => void;
+  isLoadingSampleCase?: boolean;
 }
 
 export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
@@ -46,6 +48,8 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
   onNavigate,
   onOpenCase,
   onCreateNewCase,
+  onOpenSampleCase,
+  isLoadingSampleCase = false,
 }) => {
   const recentCases = data?.recent_cases ?? [];
   const pendingItems = data?.pending_evidence_items ?? [];
@@ -137,59 +141,57 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
         <button
           type="button"
           onClick={() => onNavigate("io-cases")}
-          className="text-left bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)] hover:shadow-[0_4px_16px_rgba(23,23,23,0.09)] transition-shadow"
+          className="text-left bg-paper/95 border border-stone/35 border-l-4 border-l-obsidian rounded-md p-4 flex items-center justify-between shadow-card hover:border-obsidian/45 transition-colors"
         >
-          <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-obsidian shrink-0">
-            <FolderOpen className="h-5 w-5" aria-hidden="true" />
-          </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Total Cases</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
+              Total Cases
+            </p>
+            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
               {data ? data.total_cases_count : "—"}
             </p>
           </div>
+          <FolderOpen className="h-5 w-5 text-obsidian/45 shrink-0" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate("io-cases")}
-          className="text-left bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)] hover:shadow-[0_4px_16px_rgba(23,23,23,0.09)] transition-shadow"
+          className="text-left bg-paper/95 border border-stone/35 border-l-4 border-l-champagne rounded-md p-4 flex items-center justify-between shadow-card hover:border-champagne transition-colors"
         >
-          <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
-            <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Active Cases</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
+              Active Cases
+            </p>
+            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
               {data ? data.active_investigations_count : "—"}
             </p>
           </div>
+          <CheckCircle2 className="h-5 w-5 text-champagne shrink-0" aria-hidden="true" />
         </button>
 
-        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
-            <Clock className="h-5 w-5" aria-hidden="true" />
-          </div>
+        <div className="bg-paper/95 border border-stone/35 border-l-4 border-l-stone rounded-md p-4 flex items-center justify-between shadow-card">
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">
+            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
               Pending Reviews
             </p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
               {data ? data.pending_evidence_reviews_count : "—"}
             </p>
           </div>
+          <Clock className="h-5 w-5 text-obsidian/45 shrink-0" aria-hidden="true" />
         </div>
 
-        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-crimson shrink-0">
-            <AlertTriangle className="h-5 w-5" aria-hidden="true" />
-          </div>
+        <div className="bg-paper/95 border border-stone/35 border-l-4 border-l-crimson rounded-md p-4 flex items-center justify-between shadow-card">
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Warnings</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
+              Warnings
+            </p>
+            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
               {data ? data.processing_warnings_count : "—"}
             </p>
           </div>
+          <AlertTriangle className="h-5 w-5 text-crimson shrink-0" aria-hidden="true" />
         </div>
       </section>
 
@@ -219,15 +221,28 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
                   title="No Active Investigations Assigned"
                   description="Zero cases exist in the database for your account. Create a new case and manually assign its local evidence folder to begin."
                   action={
-                    <Button
-                      variant="danger"
-                      size="md"
-                      leftIcon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
-                      onClick={onCreateNewCase}
-                      className="bg-[#672323] hover:bg-[#531B1B]"
-                    >
-                      New Case
-                    </Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button
+                        variant="danger"
+                        size="md"
+                        leftIcon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
+                        onClick={onCreateNewCase}
+                        className="bg-[#672323] hover:bg-[#531B1B]"
+                      >
+                        New Case
+                      </Button>
+                      {onOpenSampleCase && (
+                        <Button
+                          variant="ivory"
+                          size="md"
+                          isLoading={isLoadingSampleCase}
+                          leftIcon={<Network className="h-4 w-4" aria-hidden="true" />}
+                          onClick={onOpenSampleCase}
+                        >
+                          Open Sample UPI Fraud Case
+                        </Button>
+                      )}
+                    </div>
                   }
                 />
               ) : (
@@ -316,6 +331,19 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             >
               New Case
             </Button>
+
+            {onOpenSampleCase && (
+              <Button
+                variant="ivory"
+                size="md"
+                className="w-full border-champagne/70"
+                isLoading={isLoadingSampleCase}
+                leftIcon={<Network className="h-4 w-4" aria-hidden="true" />}
+                onClick={onOpenSampleCase}
+              >
+                Open Sample UPI Fraud Case
+              </Button>
+            )}
 
             <Button
               variant="ivory"

@@ -73,6 +73,7 @@ def bootstrap_initial_admin(
     password: str,
     badge_number: str | None = None,
     rank_title: str | None = None,
+    setup_token: str | None = None,
 ) -> User:
     """Provision the very first Administrator account when the database has zero users."""
     if not requires_initial_setup(db):
@@ -80,6 +81,26 @@ def bootstrap_initial_admin(
             status_code=status.HTTP_409_CONFLICT,
             detail="Initial administrator setup has already been completed.",
         )
+
+    expected_token = (settings.initial_setup_token or "").strip()
+    if settings.deployment_mode == "web" or expected_token:
+        provided = (setup_token or "").strip()
+        if not expected_token or not provided or not secrets.compare_digest(provided, expected_token):
+            append_audit_log(
+                db,
+                actor_id=None,
+                actor_username=username.strip().lower() or "anonymous",
+                actor_role="anonymous",
+                action="BOOTSTRAP_ADMIN_DENIED",
+                resource_type="user",
+                outcome="denied",
+                details={"reason": "invalid_or_missing_setup_token"},
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Valid initial setup token is required for administrator provisioning.",
+            )
 
     validate_password_policy(password)
     clean_username = username.strip().lower()

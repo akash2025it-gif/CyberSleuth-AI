@@ -27,6 +27,8 @@ interface CaseManagementViewProps {
   onConsumeCreateFlag?: () => void;
   onSelectCase: (caseId: string) => void;
   onAssignFolder: (caseId: string) => void;
+  onOpenSampleCase?: () => void;
+  isLoadingSampleCase?: boolean;
 }
 
 function statusBadgeTone(
@@ -51,6 +53,8 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
   onConsumeCreateFlag,
   onSelectCase,
   onAssignFolder,
+  onOpenSampleCase,
+  isLoadingSampleCase = false,
 }) => {
   const [items, setItems] = useState<CaseListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -290,6 +294,17 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
             <option value="reopened">Reopened</option>
             <option value="closed">Closed</option>
           </select>
+
+          {onOpenSampleCase && (
+            <Button
+              variant="ivory"
+              size="md"
+              isLoading={isLoadingSampleCase}
+              onClick={onOpenSampleCase}
+            >
+              Sample UPI Fraud Case
+            </Button>
+          )}
         </div>
       </div>
 

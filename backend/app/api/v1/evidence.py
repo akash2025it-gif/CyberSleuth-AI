@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import uuid
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.deps import require_permission
 from app.core.config import Settings, get_settings
@@ -19,6 +19,7 @@ from app.schemas.evidence import (
     DocumentExtractItem,
     EvidenceFileItem,
     EvidenceFileSelectionUpdate,
+    EvidenceUploadResponse,
     FileImportReportResponse,
     FolderScanResponse,
     IPDRRecordItem,
@@ -31,17 +32,23 @@ from app.schemas.evidence import (
     ProcessEvidenceRequest,
     ProcessingJobResponse,
     RejectedRowItem,
+    UploadSkippedItem,
 )
 from app.services.evidence_service import (
     list_case_evidence_files,
     scan_case_evidence_folder,
     update_evidence_file_selection,
+    upload_case_evidence_files,
     verify_case_evidence_integrity,
 )
+from app.services.job_worker import evidence_job_worker
 from app.services.processing_service import (
+    create_queued_processing_job,
+    get_case_job_status,
     get_file_import_report,
     get_ocr_case_status,
     list_case_jobs,
+    prepare_retry_case_job,
     query_parsed_records,
     resume_evidence_processing_job,
     review_ocr_extract,
@@ -50,6 +57,31 @@ from app.services.processing_service import (
 )
 
 router = APIRouter(prefix="/cases/{case_id}/evidence", tags=["evidence"])
+
+
+@router.post("/upload", response_model=EvidenceUploadResponse, status_code=status.HTTP_201_CREATED)
+def upload_evidence_files(
+    case_id: uuid.UUID,
+    files: list[UploadFile] = File(...),
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> EvidenceUploadResponse:
+    """Stream-upload browser evidence files into private per-case storage with SHA-256 verification."""
+    officer, _ = auth_ctx
+    result = upload_case_evidence_files(
+        db,
+        case_id=case_id,
+        officer=officer,
+        files=files,
+        settings=settings,
+    )
+    return EvidenceUploadResponse(
+        case_id=result["case_id"],
+        uploaded_files=[EvidenceFileItem.model_validate(f) for f in result["uploaded_files"]],
+        skipped_duplicates=[UploadSkippedItem(**d) for d in result["skipped_duplicates"]],
+        rejected_files=[UploadSkippedItem(**r) for r in result["rejected_files"]],
+    )
 
 
 @router.post("/scan", response_model=FolderScanResponse)
@@ -123,14 +155,34 @@ def process_selected_evidence(
     payload: ProcessEvidenceRequest,
     auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> ProcessingJobResponse:
     officer, _ = auth_ctx
+    if payload.async_mode:
+        job = create_queued_processing_job(
+            db,
+            case_id=case_id,
+            officer=officer,
+            confirm_processing=payload.confirm_processing,
+            file_ids=payload.file_ids,
+        )
+        session_factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False)
+        evidence_job_worker.submit_job(
+            case_id=case_id,
+            officer_id=officer.id,
+            job_id=job.id,
+            session_factory=session_factory,
+            settings=settings,
+        )
+        return ProcessingJobResponse.model_validate(job)
+
     job = start_evidence_processing(
         db,
         case_id=case_id,
         officer=officer,
         confirm_processing=payload.confirm_processing,
         file_ids=payload.file_ids,
+        settings=settings,
     )
     return ProcessingJobResponse.model_validate(job)
 
@@ -144,6 +196,39 @@ def list_jobs(
     officer, _ = auth_ctx
     jobs = list_case_jobs(db, case_id=case_id, officer=officer)
     return [ProcessingJobResponse.model_validate(j) for j in jobs]
+
+
+@router.get("/jobs/{job_id}", response_model=ProcessingJobResponse)
+def get_job_status(
+    case_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+) -> ProcessingJobResponse:
+    officer, _ = auth_ctx
+    job = get_case_job_status(db, case_id=case_id, job_id=job_id, officer=officer)
+    return ProcessingJobResponse.model_validate(job)
+
+
+@router.post("/jobs/{job_id}/retry", response_model=ProcessingJobResponse)
+def retry_job(
+    case_id: uuid.UUID,
+    job_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(require_permission(Permission.EVIDENCE_OPERATIONS)),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> ProcessingJobResponse:
+    officer, _ = auth_ctx
+    job = prepare_retry_case_job(db, case_id=case_id, job_id=job_id, officer=officer)
+    session_factory = sessionmaker(bind=db.get_bind(), autoflush=False, autocommit=False)
+    evidence_job_worker.submit_job(
+        case_id=case_id,
+        officer_id=officer.id,
+        job_id=job.id,
+        session_factory=session_factory,
+        settings=settings,
+    )
+    return ProcessingJobResponse.model_validate(job)
 
 
 @router.post("/jobs/{job_id}/resume", response_model=ProcessingJobResponse)

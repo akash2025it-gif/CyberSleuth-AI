@@ -153,3 +153,52 @@ class CaseConversationSummary(Base):
         nullable=False,
         default=utcnow,
     )
+
+
+class InvestigationFindingVerification(Base):
+    """Officer verification/rejection decision for an extracted entity, edge, or correlation."""
+
+    __tablename__ = "investigation_finding_verifications"
+    __table_args__ = (
+        UniqueConstraint(
+            "case_id",
+            "target_key",
+            name="uq_finding_verifications_case_target",
+        ),
+        Index("ix_finding_verifications_case_status", "case_id", "status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    case_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("cases.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    target_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_label: Mapped[str] = mapped_column(String(256), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="pending")
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    supporting_evidence_refs: Mapped[list | None] = mapped_column(JSONBCompat, nullable=True)
+    verified_by_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    verified_by_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    verified_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+    )

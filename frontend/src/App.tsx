@@ -6,8 +6,15 @@ import { IOCommandCentre } from "./components/io/IOCommandCentre";
 import { CaseManagementView } from "./components/cases/CaseManagementView";
 import { CaseDetailView } from "./components/cases/CaseDetailView";
 import { AssignEvidenceFolderView } from "./components/cases/AssignEvidenceFolderView";
+import {
+  CasePipelineBar,
+  type PipelineStageKey,
+} from "./components/cases/CasePipelineBar";
 import { EvidenceWorkspaceView } from "./components/evidence/EvidenceWorkspaceView";
-import { IntelligenceWorkspaceView } from "./components/intelligence/IntelligenceWorkspaceView";
+import {
+  IntelligenceWorkspaceView,
+  type IntelligenceTab,
+} from "./components/intelligence/IntelligenceWorkspaceView";
 import { AdminDashboard } from "./components/admin/AdminDashboard";
 import { UserManagementView } from "./components/admin/UserManagementView";
 import { AuditLogView } from "./components/admin/AuditLogView";
@@ -27,6 +34,7 @@ import {
   fetchSetupStatus,
   lockSessionApi,
   logoutApi,
+  openSampleUpiFraudCaseApi,
 } from "./lib/api";
 import type {
   AdminDashboardData,
@@ -37,8 +45,58 @@ import type {
   SetupStatus,
   UserSummary,
 } from "./types/auth";
+import {
+  COOKIE_SESSION_SENTINEL,
+  isBrowserWebMode,
+  isDesktopElectronMode,
+} from "./lib/runtime";
 
 const TOKEN_STORAGE_KEY = "cybersleuth_session_token";
+
+const ROUTE_TO_PATH: Record<AppRouteKey, string> = {
+  "io-command-centre": "/dashboard",
+  "io-cases": "/cases",
+  "io-create-case": "/cases/new",
+  "io-case-detail": "/cases",
+  "io-assign-folder": "/cases",
+  "io-evidence": "/evidence",
+  "io-ai-assistant": "/intelligence",
+  "io-reports": "/reports",
+  "admin-dashboard": "/admin",
+  "admin-users": "/admin/users",
+  "admin-audit": "/admin/audit",
+  "admin-anonymisation": "/admin/anonymisation",
+  "admin-models": "/admin/ai",
+  "admin-config": "/admin/settings",
+};
+
+function pathToRoute(pathname: string): { route: AppRouteKey | null; caseId: string | null } {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  if (clean === "/" || clean === "/login") {
+    return { route: null, caseId: null };
+  }
+  const caseMatch = /^\/cases\/([0-9a-fA-F-]{36})$/.exec(clean);
+  if (caseMatch) {
+    return { route: "io-case-detail", caseId: caseMatch[1] };
+  }
+  const match = (Object.entries(ROUTE_TO_PATH) as Array<[AppRouteKey, string]>).find(
+    ([, p]) => p === clean,
+  );
+  return { route: match ? match[0] : null, caseId: null };
+}
+
+function syncBrowserPath(nextPath: string): void {
+  if (
+    typeof window === "undefined" ||
+    window.location.protocol === "file:" ||
+    isDesktopElectronMode()
+  ) {
+    return;
+  }
+  if (window.location.pathname !== nextPath) {
+    window.history.pushState(null, "", nextPath);
+  }
+}
 
 function defaultRouteForRole(user: UserSummary): AppRouteKey {
   return user.role === "administrator"
@@ -59,7 +117,9 @@ export const App: React.FC = () => {
   const [backendReachable, setBackendReachable] = useState(true);
 
   const [token, setToken] = useState<string | null>(() =>
-    window.sessionStorage.getItem(TOKEN_STORAGE_KEY),
+    isDesktopElectronMode()
+      ? window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+      : null,
   );
   const [user, setUser] = useState<UserSummary | null>(null);
   const [session, setSession] = useState<SessionSummary | null>(null);
@@ -70,6 +130,9 @@ export const App: React.FC = () => {
 
   // Milestone 3 Case Navigation Context
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null);
+  const [intelligenceTab, setIntelligenceTab] =
+    useState<IntelligenceTab>("analysis");
+  const [isLoadingSampleCase, setIsLoadingSampleCase] = useState(false);
   const [openCreateCaseModal, setOpenCreateCaseModal] = useState(false);
   const [folderCaseContext, setFolderCaseContext] = useState<{
     id: string;
@@ -100,7 +163,9 @@ export const App: React.FC = () => {
   }, []);
 
   const clearSessionState = useCallback(() => {
-    window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    if (isDesktopElectronMode()) {
+      window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
     setToken(null);
     setUser(null);
     setSession(null);
@@ -109,6 +174,7 @@ export const App: React.FC = () => {
     setSelectedCaseId(null);
     setFolderCaseContext(null);
     setUnauthorizedAttempt(null);
+    syncBrowserPath("/login");
   }, []);
 
   const handleApiFailure = useCallback(
@@ -166,7 +232,9 @@ export const App: React.FC = () => {
     let active = true;
     const bootstrap = async () => {
       await loadSetup();
-      const stored = window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
+      const stored = isDesktopElectronMode()
+        ? window.sessionStorage.getItem(TOKEN_STORAGE_KEY)
+        : COOKIE_SESSION_SENTINEL;
       if (stored) {
         try {
           const restored = await fetchSessionState(stored);
@@ -174,7 +242,24 @@ export const App: React.FC = () => {
           setToken(stored);
           setUser(restored.user);
           setSession(restored.session);
-          setActiveRoute(defaultRouteForRole(restored.user));
+          const requested = isBrowserWebMode()
+            ? pathToRoute(window.location.pathname)
+            : { route: null, caseId: null };
+          if (requested.route) {
+            if (isRoutePermitted(restored.user, requested.route)) {
+              if (requested.caseId) {
+                setSelectedCaseId(requested.caseId);
+              }
+              setActiveRoute(requested.route);
+            } else {
+              setUnauthorizedAttempt(requested.route);
+              setActiveRoute(defaultRouteForRole(restored.user));
+            }
+          } else {
+            const defRoute = defaultRouteForRole(restored.user);
+            setActiveRoute(defRoute);
+            syncBrowserPath(ROUTE_TO_PATH[defRoute]);
+          }
         } catch {
           if (!active) return;
           clearSessionState();
@@ -246,12 +331,19 @@ export const App: React.FC = () => {
   }, [handleLockSession, session, token]);
 
   const handleAuthenticated = (auth: AuthResponse) => {
-    window.sessionStorage.setItem(TOKEN_STORAGE_KEY, auth.access_token);
-    setToken(auth.access_token);
+    const nextToken = isDesktopElectronMode()
+      ? auth.access_token
+      : COOKIE_SESSION_SENTINEL;
+    if (isDesktopElectronMode()) {
+      window.sessionStorage.setItem(TOKEN_STORAGE_KEY, auth.access_token);
+    }
+    setToken(nextToken);
     setUser(auth.user);
     setSession(auth.session);
     setUnauthorizedAttempt(null);
-    setActiveRoute(defaultRouteForRole(auth.user));
+    const defRoute = defaultRouteForRole(auth.user);
+    setActiveRoute(defRoute);
+    syncBrowserPath(ROUTE_TO_PATH[defRoute]);
   };
 
   const handleUnlocked = (state: SessionStateResponse) => {
@@ -281,14 +373,71 @@ export const App: React.FC = () => {
     if (route === "io-create-case") {
       setOpenCreateCaseModal(true);
       setActiveRoute("io-cases");
+      syncBrowserPath(ROUTE_TO_PATH["io-cases"]);
       return;
     }
     setActiveRoute(route);
+    syncBrowserPath(ROUTE_TO_PATH[route]);
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined" || isDesktopElectronMode()) return;
+    const onPopState = () => {
+      if (!user) return;
+      const parsed = pathToRoute(window.location.pathname);
+      if (!parsed.route) return;
+      if (!isRoutePermitted(user, parsed.route)) {
+        setUnauthorizedAttempt(parsed.route);
+        return;
+      }
+      setUnauthorizedAttempt(null);
+      if (parsed.caseId) setSelectedCaseId(parsed.caseId);
+      setActiveRoute(parsed.route);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [user]);
 
   const handleOpenCase = (caseId: string) => {
     setSelectedCaseId(caseId);
     setActiveRoute("io-case-detail");
+    syncBrowserPath(`/cases/${caseId}`);
+  };
+
+  const handleOpenSampleUpiCase = async () => {
+    if (!token) return;
+    setIsLoadingSampleCase(true);
+    setIoError(null);
+    try {
+      const sample = await openSampleUpiFraudCaseApi(token);
+      await loadIoHome(token);
+      handleOpenCase(sample.id);
+    } catch (err) {
+      handleApiFailure(err, setIoError);
+    } finally {
+      setIsLoadingSampleCase(false);
+    }
+  };
+
+  const handlePipelineSelect = (stage: PipelineStageKey) => {
+    if (stage === "case-detail") {
+      if (selectedCaseId) {
+        handleOpenCase(selectedCaseId);
+      } else {
+        handleNavigate("io-cases");
+      }
+      return;
+    }
+    if (stage === "evidence") {
+      handleNavigate("io-evidence");
+      return;
+    }
+    if (stage === "reports") {
+      handleNavigate("io-reports");
+      return;
+    }
+    setIntelligenceTab(stage);
+    handleNavigate("io-ai-assistant");
   };
 
   const handleStartAssignFolder = async (caseId: string) => {
@@ -377,6 +526,8 @@ export const App: React.FC = () => {
               setOpenCreateCaseModal(true);
               setActiveRoute("io-cases");
             }}
+            onOpenSampleCase={() => void handleOpenSampleUpiCase()}
+            isLoadingSampleCase={isLoadingSampleCase}
           />
         );
       case "io-cases":
@@ -388,21 +539,31 @@ export const App: React.FC = () => {
             onConsumeCreateFlag={() => setOpenCreateCaseModal(false)}
             onSelectCase={handleOpenCase}
             onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+            onOpenSampleCase={() => void handleOpenSampleUpiCase()}
+            isLoadingSampleCase={isLoadingSampleCase}
           />
         );
       case "io-case-detail":
         return selectedCaseId ? (
-          <CaseDetailView
-            token={token}
-            caseId={selectedCaseId}
-            onBackToCases={() => setActiveRoute("io-cases")}
-            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
-          />
+          <>
+            <CasePipelineBar
+              activeStage="case-detail"
+              onSelectStage={handlePipelineSelect}
+            />
+            <CaseDetailView
+              token={token}
+              caseId={selectedCaseId}
+              onBackToCases={() => setActiveRoute("io-cases")}
+              onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+            />
+          </>
         ) : (
           <CaseManagementView
             token={token}
             onSelectCase={handleOpenCase}
             onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+            onOpenSampleCase={() => void handleOpenSampleUpiCase()}
+            isLoadingSampleCase={isLoadingSampleCase}
           />
         );
       case "io-assign-folder":
@@ -424,32 +585,64 @@ export const App: React.FC = () => {
             token={token}
             onSelectCase={handleOpenCase}
             onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+            onOpenSampleCase={() => void handleOpenSampleUpiCase()}
+            isLoadingSampleCase={isLoadingSampleCase}
           />
         );
       case "io-evidence":
         return (
-          <EvidenceWorkspaceView
-            token={token}
-            initialCaseId={selectedCaseId}
-            onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
-            onOpenCases={() => handleNavigate("io-cases")}
-          />
+          <>
+            {selectedCaseId && (
+              <CasePipelineBar
+                activeStage="evidence"
+                onSelectStage={handlePipelineSelect}
+              />
+            )}
+            <EvidenceWorkspaceView
+              token={token}
+              initialCaseId={selectedCaseId}
+              onAssignFolder={(cid) => void handleStartAssignFolder(cid)}
+              onOpenCases={() => handleNavigate("io-cases")}
+            />
+          </>
         );
       case "io-ai-assistant":
         return (
-          <IntelligenceWorkspaceView
-            token={token}
-            initialCaseId={selectedCaseId}
-            onOpenCases={() => handleNavigate("io-cases")}
-          />
+          <>
+            {selectedCaseId && (
+              <CasePipelineBar
+                activeStage={intelligenceTab}
+                onSelectStage={handlePipelineSelect}
+              />
+            )}
+            <IntelligenceWorkspaceView
+              token={token}
+              initialCaseId={selectedCaseId}
+              initialTab={intelligenceTab}
+              onTabChange={setIntelligenceTab}
+              onOpenEvidence={(cid) => {
+                setSelectedCaseId(cid);
+                handleNavigate("io-evidence");
+              }}
+              onOpenCases={() => handleNavigate("io-cases")}
+            />
+          </>
         );
       case "io-reports":
         return (
-          <ReportsWorkspaceView
-            token={token}
-            initialCaseId={selectedCaseId}
-            onOpenCases={() => handleNavigate("io-cases")}
-          />
+          <>
+            {selectedCaseId && (
+              <CasePipelineBar
+                activeStage="reports"
+                onSelectStage={handlePipelineSelect}
+              />
+            )}
+            <ReportsWorkspaceView
+              token={token}
+              initialCaseId={selectedCaseId}
+              onOpenCases={() => handleNavigate("io-cases")}
+            />
+          </>
         );
       case "admin-dashboard":
         return (

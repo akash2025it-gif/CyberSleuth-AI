@@ -21,9 +21,15 @@ from app.intelligence.analysis_service import compute_case_intelligence_overview
 from app.intelligence.graph_service import build_case_relationship_graph
 from app.intelligence.guidance_service import generate_investigation_guidance
 from app.intelligence.timeline_service import build_unified_evidence_timeline
+from app.intelligence.verification_service import (
+    list_finding_verifications,
+    upsert_finding_verification,
+)
 from app.models.user import User, UserSession
 from app.schemas.intelligence import (
     EvidenceTimelineResponse,
+    FindingVerificationItem,
+    FindingVerificationUpsertRequest,
     IntelligenceOverviewResponse,
     InvestigationChatRequest,
     InvestigationChatResponse,
@@ -192,4 +198,34 @@ def post_legal_assistance(
         language=payload.language,
         require_llm_narrative=payload.require_llm_narrative,
         settings=settings,
+    )
+
+
+@router.get("/verifications", response_model=list[FindingVerificationItem])
+def get_finding_verifications(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> list[FindingVerificationItem]:
+    officer, _ = auth_ctx
+    return list_finding_verifications(db, case_id=case_id, officer=officer)
+
+
+@router.post("/verifications", response_model=FindingVerificationItem)
+def post_finding_verification(
+    case_id: uuid.UUID,
+    payload: FindingVerificationUpsertRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> FindingVerificationItem:
+    officer, _ = auth_ctx
+    return upsert_finding_verification(
+        db,
+        case_id=case_id,
+        officer=officer,
+        payload=payload,
     )

@@ -44,3 +44,25 @@
     background: var(--cs-stone);
   }
 }
+
+@layer utilities {
+  .cs-forensic-grid {
+    background-image: radial-gradient(rgba(23, 23, 23, 0.11) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .cs-fade-in {
+    animation: csFadeIn 180ms ease-out both;
+  }
+
+  @keyframes csFadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}

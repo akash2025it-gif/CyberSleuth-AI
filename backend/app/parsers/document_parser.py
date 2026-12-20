@@ -101,13 +101,30 @@ def resolve_tesseract_executable(
 def inspect_ocr_engine_status(
     tesseract_cmd_path: Path | str | None = None,
 ) -> dict[str, Any]:
-    """Return honest read-only availability status for local optional OCR."""
+    """Return honest read-only availability status (including installed eng/tam packs) for local OCR."""
     exe, msg = resolve_tesseract_executable(tesseract_cmd_path)
+    installed_languages: list[str] = []
+    if exe:
+        try:
+            pytesseract.pytesseract.tesseract_cmd = exe
+            installed_languages = sorted(
+                lang.strip().lower() for lang in pytesseract.get_languages(config="") if lang.strip()
+            )
+        except Exception:
+            installed_languages = []
+    recommended = ("eng", "tam")
+    missing_recommended = [lang for lang in recommended if lang not in installed_languages]
     return {
         "ocr_available": bool(exe),
         "engine_name": "tesseract",
         "executable_path": exe,
-        "status_message": msg,
+        "installed_languages": installed_languages,
+        "missing_recommended_languages": missing_recommended,
+        "status_message": (
+            msg
+            if not exe or not missing_recommended
+            else f"{msg} Missing recommended language packs: {', '.join(missing_recommended)}."
+        ),
         "supported_extensions": sorted(SUPPORTED_OCR_EXTENSIONS),
     }
 

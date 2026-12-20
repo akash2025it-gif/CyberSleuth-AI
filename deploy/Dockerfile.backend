@@ -1,0 +1,31 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       tesseract-ocr \
+       tesseract-ocr-eng \
+       tesseract-ocr-tam \
+       libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --shell /bin/bash cybersleuth
+WORKDIR /app
+
+COPY backend/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
+
+COPY backend /app
+
+RUN mkdir -p /var/lib/cybersleuth/cases /var/lib/cybersleuth/reports /var/lib/cybersleuth/audit_exports /var/lib/cybersleuth/models \
+    && chown -R cybersleuth:cybersleuth /app /var/lib/cybersleuth
+
+USER cybersleuth
+
+EXPOSE 8741
+
+# Single Uvicorn worker preserves in-process EvidenceJobWorker and SlidingWindowRateLimiter consistency.
+# Respects Render's dynamic $PORT while defaulting to 8741 for Docker Compose.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8741} --workers 1 --proxy-headers --forwarded-allow-ips='*'"]

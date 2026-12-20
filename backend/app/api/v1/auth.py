@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, status
+import secrets
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auth_context_allow_locked
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import login_rate_limiter
 from app.core.rbac import ROLE_PERMISSIONS, UserRole
 from app.db.session import check_database_connection, get_db, get_session_factory
 from app.models.user import User, UserSession
@@ -20,6 +23,7 @@ from app.schemas.auth import (
     UnlockRequest,
     UserSummary,
 )
+from app.services.audit_service import append_audit_log
 from app.services.auth_service import (
     authenticate_user,
     bootstrap_initial_admin,
@@ -108,6 +112,7 @@ def get_setup_status(
 )
 def post_bootstrap_admin(
     payload: BootstrapAdminRequest,
+    x_setup_token: str | None = Header(default=None, alias="X-Setup-Token"),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> UserSummary:
@@ -120,6 +125,7 @@ def post_bootstrap_admin(
         password=payload.password,
         badge_number=payload.badge_number,
         rank_title=payload.rank_title,
+        setup_token=x_setup_token or payload.setup_token,
     )
     return _to_user_summary(admin)
 
@@ -127,15 +133,63 @@ def post_bootstrap_admin(
 @router.post("/login", response_model=AuthResponse)
 def post_login(
     payload: LoginRequest,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
-    """Authenticate credentials and issue an auditable session token."""
+    """Authenticate credentials, enforce rate limiting, and issue token + HttpOnly cookie."""
+    client_ip = (request.client.host if request.client else None) or "unknown"
+    rate_key = f"{client_ip}:{payload.username.strip().lower()}"
+    allowed, retry_after = login_rate_limiter.check_and_record(
+        rate_key,
+        max_attempts=settings.login_rate_limit_max_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
+    if not allowed:
+        append_audit_log(
+            db,
+            actor_id=None,
+            actor_username=payload.username.strip().lower() or "unknown",
+            actor_role="anonymous",
+            action="AUTH_LOGIN_RATE_LIMITED",
+            resource_type="user_session",
+            outcome="denied",
+            details={"client_ip": client_ip, "retry_after_seconds": retry_after},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please retry later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     user, session, raw_token = authenticate_user(
         db,
         settings,
         username=payload.username,
         password=payload.password,
+    )
+    login_rate_limiter.reset_key(rate_key)
+
+    max_age = settings.session_absolute_timeout_hours * 3600
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=raw_token,
+        max_age=max_age,
+        path="/api",
+        httponly=True,
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    response.set_cookie(
+        key=settings.csrf_cookie_name,
+        value=secrets.token_urlsafe(32),
+        max_age=max_age,
+        path="/",
+        httponly=False,
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
     )
     return AuthResponse(
         access_token=raw_token,
@@ -190,9 +244,13 @@ def post_unlock_session(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def post_logout(
+    response: Response,
     auth_ctx: tuple[User, UserSession] = Depends(get_auth_context_allow_locked),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> None:
-    """Revoke the active workstation session."""
+    """Revoke the active workstation session and clear browser session cookies."""
     user, session = auth_ctx
     logout_session(db, user, session)
+    response.delete_cookie(key=settings.auth_cookie_name, path="/api")
+    response.delete_cookie(key=settings.csrf_cookie_name, path="/")

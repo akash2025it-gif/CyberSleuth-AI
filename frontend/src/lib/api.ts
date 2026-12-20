@@ -8,6 +8,7 @@ import type {
   CaseConversationMessageItem,
   CaseDetailResponse,
   CaseIndicatorItem,
+  CaseListItem,
   CaseListResponse,
   CaseMemoryContextResponse,
   CrossCaseMatchesResponse,
@@ -28,6 +29,7 @@ import type {
 import type {
   EvidenceCategory,
   EvidenceFileItem,
+  EvidenceUploadResponse,
   FileImportReportResponse,
   FolderScanResponse,
   IntegrityVerificationResponse,
@@ -40,6 +42,8 @@ import type {
 } from "../types/evidence";
 import type {
   EvidenceTimelineResponse,
+  FindingVerificationItem,
+  FindingVerificationUpsertRequest,
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
@@ -48,9 +52,13 @@ import type {
   RelationshipGraphResponse,
 } from "../types/intelligence";
 import type { SystemHealth } from "../types/system";
+import {
+  COOKIE_SESSION_SENTINEL,
+  getApiBaseUrl,
+  getCsrfTokenFromCookie,
+} from "./runtime";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL?.trim() || "http://127.0.0.1:8741";
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export class ApiError extends Error {
   status: number;
@@ -61,20 +69,48 @@ export class ApiError extends Error {
   }
 }
 
+function buildAuthHeaders(
+  token: string | undefined,
+  method: string | undefined,
+  extraHeaders?: HeadersInit,
+  isFormData = false,
+  hasBody = false,
+): Record<string, string> {
+  const merged: Record<string, string> = {
+    Accept: "application/json",
+    ...(hasBody && !isFormData ? { "Content-Type": "application/json" } : {}),
+    ...(token && token !== COOKIE_SESSION_SENTINEL
+      ? { Authorization: `Bearer ${token}` }
+      : {}),
+    ...(extraHeaders as Record<string, string> | undefined),
+  };
+  const upperMethod = (method || "GET").toUpperCase();
+  if (STATE_CHANGING_METHODS.has(upperMethod)) {
+    const csrf = getCsrfTokenFromCookie();
+    if (csrf && !merged["X-CSRF-Token"]) {
+      merged["X-CSRF-Token"] = csrf;
+    }
+  }
+  return merged;
+}
+
 async function requestJson<T>(
   path: string,
   options: RequestInit & { token?: string } = {},
 ): Promise<T> {
   const { token, headers, ...rest } = options;
-  const mergedHeaders: Record<string, string> = {
-    Accept: "application/json",
-    ...(rest.body ? { "Content-Type": "application/json" } : {}),
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...(headers as Record<string, string> | undefined),
-  };
+  const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
+  const mergedHeaders = buildAuthHeaders(
+    token,
+    rest.method,
+    headers,
+    isFormData,
+    Boolean(rest.body),
+  );
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...rest,
+    credentials: "include",
     headers: mergedHeaders,
   });
 
@@ -512,10 +548,64 @@ export function verifyEvidenceIntegrityApi(
   );
 }
 
+export function uploadEvidenceFilesApi(
+  token: string,
+  caseId: string,
+  files: File[],
+  onProgress?: (percent: number) => void,
+): Promise<EvidenceUploadResponse> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    for (const file of files) {
+      form.append("files", file, file.name);
+    }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${getApiBaseUrl()}/api/v1/cases/${caseId}/evidence/upload`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Accept", "application/json");
+    if (token && token !== COOKIE_SESSION_SENTINEL) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+    }
+    const csrf = getCsrfTokenFromCookie();
+    if (csrf) {
+      xhr.setRequestHeader("X-CSRF-Token", csrf);
+    }
+    xhr.upload.onprogress = (evt) => {
+      if (evt.lengthComputable && onProgress) {
+        onProgress(Math.min(100, Math.round((evt.loaded / evt.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(xhr.responseText);
+      } catch {
+        parsed = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(parsed as EvidenceUploadResponse);
+      } else {
+        const detail =
+          parsed &&
+          typeof parsed === "object" &&
+          "detail" in parsed &&
+          typeof (parsed as { detail: unknown }).detail === "string"
+            ? (parsed as { detail: string }).detail
+            : `Upload failed with status ${xhr.status}`;
+        reject(new ApiError(xhr.status, detail));
+      }
+    };
+    xhr.onerror = () => {
+      reject(new ApiError(0, "Network error while uploading evidence files."));
+    };
+    xhr.send(form);
+  });
+}
+
 export function processEvidenceApi(
   token: string,
   caseId: string,
-  payload: { confirm_processing: boolean; file_ids?: string[] },
+  payload: { confirm_processing: boolean; file_ids?: string[]; async_mode?: boolean },
 ): Promise<ProcessingJobResponse> {
   return requestJson<ProcessingJobResponse>(
     `/api/v1/cases/${caseId}/evidence/process`,
@@ -523,6 +613,34 @@ export function processEvidenceApi(
       method: "POST",
       token,
       body: JSON.stringify(payload),
+    },
+  );
+}
+
+export function getProcessingJobStatusApi(
+  token: string,
+  caseId: string,
+  jobId: string,
+): Promise<ProcessingJobResponse> {
+  return requestJson<ProcessingJobResponse>(
+    `/api/v1/cases/${caseId}/evidence/jobs/${jobId}`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function retryProcessingJobApi(
+  token: string,
+  caseId: string,
+  jobId: string,
+): Promise<ProcessingJobResponse> {
+  return requestJson<ProcessingJobResponse>(
+    `/api/v1/cases/${caseId}/evidence/jobs/${jobId}/retry`,
+    {
+      method: "POST",
+      token,
     },
   );
 }
@@ -843,14 +961,50 @@ export async function downloadCaseDocumentBlobApi(
   docId: string,
 ): Promise<Blob> {
   const res = await fetch(
-    `${API_BASE_URL}/api/v1/cases/${caseId}/reports/${docId}/download`,
+    `${getApiBaseUrl()}/api/v1/cases/${caseId}/reports/${docId}/download`,
     {
       method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+      headers: buildAuthHeaders(token, "GET"),
     },
   );
   if (!res.ok) {
     throw new Error(`Failed to download document (${res.status}).`);
   }
   return res.blob();
+}
+
+export function openSampleUpiFraudCaseApi(token: string): Promise<CaseListItem> {
+  return requestJson<CaseListItem>("/api/v1/cases/sample-upi-fraud", {
+    method: "POST",
+    token,
+  });
+}
+
+export function fetchFindingVerificationsApi(
+  token: string,
+  caseId: string,
+): Promise<FindingVerificationItem[]> {
+  return requestJson<FindingVerificationItem[]>(
+    `/api/v1/cases/${caseId}/intelligence/verifications`,
+    {
+      method: "GET",
+      token,
+    },
+  );
+}
+
+export function saveFindingVerificationApi(
+  token: string,
+  caseId: string,
+  payload: FindingVerificationUpsertRequest,
+): Promise<FindingVerificationItem> {
+  return requestJson<FindingVerificationItem>(
+    `/api/v1/cases/${caseId}/intelligence/verifications`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    },
+  );
 }

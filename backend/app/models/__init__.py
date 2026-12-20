@@ -8,8 +8,10 @@ from app.models.case_memory import (
     CaseIndicator,
     ConversationRole,
     IndicatorType,
+    InvestigationFindingVerification,
 )
 from app.models.evidence import (
+    EvidenceBlob,
     EvidenceCategory,
     EvidenceFile,
     EvidenceProcessingStatus,
@@ -42,6 +44,7 @@ __all__ = [
     "CaseStatus",
     "ConversationRole",
     "DocumentExtract",
+    "EvidenceBlob",
     "EvidenceCategory",
     "EvidenceFile",
     "EvidenceProcessingJob",
@@ -51,6 +54,7 @@ __all__ = [
     "IPDRRecord",
     "IndicatorType",
     "IntegrityStatus",
+    "InvestigationFindingVerification",
     "ProcessingJobStatus",
     "ProcessingJobType",
     "SystemSetting",

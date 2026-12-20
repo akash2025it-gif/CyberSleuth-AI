@@ -68,12 +68,6 @@ const IO_NAV_ITEMS: NavItem[] = [
     label: "Reports",
     icon: <FileText className="h-4 w-4" aria-hidden="true" />,
   },
-  {
-    key: "io-create-case",
-    label: "New Case",
-    icon: <Settings className="h-4 w-4" aria-hidden="true" />,
-    badge: "M3",
-  },
 ];
 
 const ADMIN_NAV_ITEMS: NavItem[] = [
@@ -183,10 +177,10 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
                   onClick={() => onNavigate(item.key)}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] rounded-md transition-all duration-150 text-left",
+                    "w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] rounded-sm transition-colors duration-150 text-left",
                     isActive
-                      ? "bg-gradient-to-r from-[#6D2323] to-[#561B1B] text-ivory font-medium border-l-2 border-champagne shadow-sm"
-                      : "text-stone hover:text-ivory hover:bg-graphite/75",
+                      ? "bg-burgundy text-ivory font-medium border-l-2 border-champagne shadow-sm"
+                      : "text-stone hover:text-ivory hover:bg-graphite/80 border-l-2 border-transparent",
                   )}
                 >
                   <span className="flex items-center gap-3">
@@ -254,14 +248,14 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
           src={courthouseBackdropImg}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute top-0 right-0 h-full w-[58%] object-cover object-right opacity-75"
+          className="pointer-events-none select-none absolute top-0 right-0 h-full w-[52%] object-cover object-right opacity-25"
         />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background:
-              "linear-gradient(90deg, rgba(245,241,232,0.96) 0%, rgba(245,241,232,0.82) 62%, rgba(245,241,232,0.48) 100%)",
+              "linear-gradient(90deg, rgba(245,241,232,0.98) 0%, rgba(245,241,232,0.94) 60%, rgba(245,241,232,0.82) 100%)",
           }}
         />
 
