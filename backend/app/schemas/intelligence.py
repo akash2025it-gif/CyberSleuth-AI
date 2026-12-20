@@ -141,6 +141,7 @@ class GraphEdgeItem(BaseModel):
     edge_type: str
     classification: Literal["direct_evidence", "analytical_indicator", "ambiguous_identity"]
     weight: int = 1
+    directed: bool = True
     label: str
     confidence_note: str
     supporting_sources: list[SourceCitationItem] = Field(default_factory=list)

@@ -6,9 +6,11 @@
   --cs-obsidian: #171717;
   --cs-graphite: #292929;
   --cs-ivory: #f5f1e8;
+  --cs-paper: #faf8f4;
   --cs-champagne: #b99a65;
   --cs-stone: #a7a196;
   --cs-crimson: #8d3939;
+  --cs-burgundy: #672323;
 }
 
 @layer base {
@@ -27,8 +29,8 @@
 
   /* Subtle dark workstation scrollbars */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 7px;
+    height: 7px;
   }
 
   ::-webkit-scrollbar-track {
@@ -47,8 +49,26 @@
 
 @layer utilities {
   .cs-forensic-grid {
-    background-image: radial-gradient(rgba(23, 23, 23, 0.11) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background-image:
+      linear-gradient(to right, rgba(23, 23, 23, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(23, 23, 23, 0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .cs-forensic-dots {
+    background-image: radial-gradient(rgba(23, 23, 23, 0.14) 1px, transparent 1px);
+    background-size: 18px 18px;
+  }
+
+  .cs-eyebrow {
+    font-family: theme("fontFamily.mono");
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .cs-dossier-rule {
+    border-top: 1px solid rgba(23, 23, 23, 0.14);
   }
 
   .cs-fade-in {

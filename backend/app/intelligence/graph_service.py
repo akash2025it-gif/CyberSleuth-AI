@@ -100,8 +100,9 @@ def build_case_relationship_graph(
         label: str,
         confidence_note: str,
         source: SourceCitationItem,
+        directed: bool = True,
     ) -> None:
-        a, b = (u, v) if u <= v else (v, u)
+        a, b = (u, v) if directed or u <= v else (v, u)
         key = (a, b, edge_type)
         if key not in edge_agg:
             edge_agg[key] = {
@@ -109,6 +110,7 @@ def build_case_relationship_graph(
                 "target": b,
                 "edge_type": edge_type,
                 "classification": classification,
+                "directed": directed,
                 "weight": 0,
                 "label": label,
                 "confidence_note": confidence_note,
@@ -388,6 +390,7 @@ def build_case_relationship_graph(
                 edge_type=etype,
                 classification=agg["classification"],
                 weight=agg["weight"],
+                directed=bool(agg.get("directed", True)),
                 label=f"{agg['label']} ({agg['weight']})" if agg["weight"] > 1 else agg["label"],
                 confidence_note=agg["confidence_note"],
                 supporting_sources=agg["sources"],
@@ -409,7 +412,7 @@ def build_case_relationship_graph(
     # Deterministic spring layout over filtered subgraph
     subgraph = graph.subgraph(candidate_nodes)
     if len(subgraph.nodes) > 0:
-        pos = nx.spring_layout(subgraph, seed=42, k=1.15, iterations=60)
+        pos = nx.spring_layout(subgraph, seed=42, k=1.35, iterations=80)
     else:
         pos = {}
 

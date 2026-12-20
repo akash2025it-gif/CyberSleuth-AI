@@ -22,9 +22,9 @@ import {
   WorkstationShell,
   type AppRouteKey,
 } from "./components/layout/WorkstationShell";
-import { ModuleReadinessView } from "./components/shared/ModuleReadinessView";
 import { ReportsWorkspaceView } from "./components/reports/ReportsWorkspaceView";
 import { BrandMark } from "./components/layout/BrandMark";
+import { Button, Panel } from "./components/ui";
 import {
   ApiError,
   fetchAdminDashboard,
@@ -661,54 +661,105 @@ export const App: React.FC = () => {
         return <AuditLogView token={token} />;
       case "admin-anonymisation":
         return (
-          <ModuleReadinessView
-            milestone="Milestone 7"
-            title="Explicit & Auditable Data Anonymisation"
-            description="Reviewable PII/telecom masking prior to authorized inter-unit sharing activates in Milestone 7."
-            capabilities={[
-              "Preview proposed redactions before exporting anonymised datasets.",
-              "Record every anonymisation action in the append-only audit ledger.",
-            ]}
-            returnLabel="Back to Admin Dashboard"
-            onReturn={() => handleNavigate("admin-dashboard")}
-          />
+          <div className="max-w-4xl space-y-5">
+            <div>
+              <p className="cs-eyebrow text-burgundy">Governance Policy</p>
+              <h1 className="text-2xl font-bold text-obsidian mt-1">
+                Data Isolation &amp; Case Access Controls
+              </h1>
+              <p className="text-xs text-obsidian/70 mt-1">
+                CyberSleuth AI enforces strict officer-level case isolation and does not expose unredacted PII across officers.
+              </p>
+            </div>
+            <Panel surface="ivory" title="Active Isolation Controls">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-obsidian/85">
+                <div className="p-3 bg-white border border-stone/35 rounded-sm">
+                  <p className="font-mono text-[10px] uppercase text-obsidian/60">Cross-Officer Isolation</p>
+                  <p className="font-semibold mt-1">Enforced at database query layer</p>
+                </div>
+                <div className="p-3 bg-white border border-stone/35 rounded-sm">
+                  <p className="font-mono text-[10px] uppercase text-obsidian/60">Audit Chain</p>
+                  <p className="font-semibold mt-1">Append-only SHA-256 ledger</p>
+                </div>
+              </div>
+            </Panel>
+          </div>
         );
       case "admin-models":
         return (
-          <ModuleReadinessView
-            milestone="Milestones 6–7"
-            title="Local AI Model & SHA-256 Governance"
-            description={`Configured offline model: ${
-              adminData?.system_readiness.active_model_filename ??
-              "qwen2.5-7b-instruct-q4_k_m.gguf"
-            } (${adminData?.system_readiness.model_status ?? "not_installed"}).`}
-            capabilities={[
-              "Verify SHA-256 checksums of local GGUF weights before enabling inference.",
-              "Record model release, filename, and checksum in audit logs during AI operations.",
-            ]}
-            returnLabel="Back to Admin Dashboard"
-            onReturn={() => handleNavigate("admin-dashboard")}
-          />
+          <div className="max-w-4xl space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="cs-eyebrow text-burgundy">AI Governance</p>
+                <h1 className="text-2xl font-bold text-obsidian mt-1">
+                  Local AI Runtime &amp; Retrieval Status
+                </h1>
+              </div>
+              <Button variant="ivory" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
+                Back to Admin Dashboard
+              </Button>
+            </div>
+            <Panel surface="ivory" title="Configured Runtime Telemetry">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-obsidian">
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">Configured Model</p>
+                  <p className="font-mono font-semibold mt-1 break-all">
+                    {adminData?.system_readiness.active_model_filename ?? "qwen2.5-7b-instruct-q4_k_m.gguf"}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">Runtime Status</p>
+                  <p className="font-mono font-semibold mt-1 uppercase">
+                    {adminData?.system_readiness.model_status ?? "not_installed"}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">Fallback Mode</p>
+                  <p className="font-mono font-semibold mt-1">
+                    Deterministic Retrieval (Zero Cloud API)
+                  </p>
+                </div>
+              </div>
+            </Panel>
+          </div>
         );
       case "admin-config":
         return (
-          <ModuleReadinessView
-            milestone="Milestone 7"
-            title="Workstation System Health & Configuration"
-            description={`PostgreSQL status: ${
-              adminData?.system_readiness.database_status ?? "checking"
-            } • Offline enforcement: ${
-              adminData?.system_readiness.offline_mode ? "Enabled" : "Local"
-            } • Inactivity Lock: ${
-              adminData?.system_readiness.inactivity_timeout_minutes ?? 30
-            } minutes.`}
-            capabilities={[
-              "Configure session inactivity lock timeout and security thresholds.",
-              "Monitor local database reachability and storage boundaries without cloud dependencies.",
-            ]}
-            returnLabel="Back to Admin Dashboard"
-            onReturn={() => handleNavigate("admin-dashboard")}
-          />
+          <div className="max-w-4xl space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="cs-eyebrow text-burgundy">System Telemetry</p>
+                <h1 className="text-2xl font-bold text-obsidian mt-1">
+                  Workstation Health &amp; Security Policy
+                </h1>
+              </div>
+              <Button variant="ivory" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
+                Back to Admin Dashboard
+              </Button>
+            </div>
+            <Panel surface="ivory" title="Live Infrastructure Checks">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-obsidian">
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">PostgreSQL Status</p>
+                  <p className="font-mono font-semibold mt-1 uppercase">
+                    {adminData?.system_readiness.database_status ?? "checking"}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">Network Policy</p>
+                  <p className="font-mono font-semibold mt-1">
+                    {adminData?.system_readiness.offline_mode ? "Offline Enforced" : "Web HTTPS / Local"}
+                  </p>
+                </div>
+                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
+                  <p className="cs-eyebrow text-obsidian/60">Inactivity Lock</p>
+                  <p className="font-mono font-semibold mt-1">
+                    {adminData?.system_readiness.inactivity_timeout_minutes ?? 30} minutes
+                  </p>
+                </div>
+              </div>
+            </Panel>
+          </div>
         );
     }
   };

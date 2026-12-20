@@ -2,6 +2,7 @@ import React from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   CheckCircle2,
   Clock,
   FilePlus2,
@@ -10,6 +11,7 @@ import {
   FolderUp,
   Network,
   RefreshCw,
+  ShieldAlert,
 } from "lucide-react";
 import {
   AlertBanner,
@@ -54,25 +56,35 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
   const recentCases = data?.recent_cases ?? [];
   const pendingItems = data?.pending_evidence_items ?? [];
   const activities = data?.recent_activities ?? [];
+  const leadCase = recentCases[0] ?? null;
+  const warningsCount = data?.processing_warnings_count ?? 0;
+  const pendingCount = data?.pending_evidence_reviews_count ?? 0;
 
   const caseColumns: DataTableColumn<CaseBrief>[] = [
     {
       key: "crime_number",
-      header: "Case No.",
+      header: "Dossier No.",
       mono: true,
       render: (row) => (
-        <button
-          type="button"
-          onClick={() => onOpenCase(row.id)}
-          className="font-semibold text-obsidian hover:text-crimson hover:underline text-left"
-        >
-          {row.crime_number}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenCase(row.id)}
+            className="font-semibold text-obsidian hover:text-crimson hover:underline text-left"
+          >
+            {row.crime_number}
+          </button>
+          {row.crime_number.includes("DEMO") && (
+            <Badge tone="accent" mono>
+              SYNTHETIC
+            </Badge>
+          )}
+        </div>
       ),
     },
     {
       key: "title",
-      header: "Offence / Description",
+      header: "Offence & Jurisdiction",
       render: (row) => (
         <div>
           <p className="font-medium text-obsidian">{row.title}</p>
@@ -101,28 +113,42 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header matching approved IO Command Centre mockup */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Editorial Investigation Desk Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-stone/35 pb-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
+          <p className="cs-eyebrow text-burgundy">
+            Investigating Officer Desk &bull; Case Triage
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-obsidian tracking-tight mt-1">
             IO Command Centre
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
-            Your investigation workspace &bull; Welcome,{" "}
+          <p className="text-xs sm:text-sm text-obsidian/70 mt-1">
+            Active operator:{" "}
             {user.rank_title ? `${user.rank_title} ` : ""}
-            <span className="font-medium text-obsidian">{user.full_name}</span>
+            <span className="font-semibold text-obsidian">{user.full_name}</span>
           </p>
         </div>
 
-        <Button
-          variant="ivory"
-          size="sm"
-          isLoading={isLoading}
-          leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-          onClick={onRefresh}
-        >
-          Refresh Workspace
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="danger"
+            size="sm"
+            className="bg-[#672323] hover:bg-[#531B1B]"
+            leftIcon={<FilePlus2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={onCreateNewCase}
+          >
+            New Case
+          </Button>
+          <Button
+            variant="ivory"
+            size="sm"
+            isLoading={isLoading}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            onClick={onRefresh}
+          >
+            Refresh Workspace
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -133,82 +159,165 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
         />
       )}
 
-      {/* 4 KPI Metric Cards (Real Database Counts Only) */}
+      {/* Integrated Forensic Workload Strip (Replaces Generic KPI Cards) */}
       <section
-        aria-label="Investigation Metrics"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
+        aria-label="Investigation Workload Telemetry"
+        className="bg-obsidian text-ivory border border-stone/25 rounded-sm grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-stone/15"
       >
         <button
           type="button"
           onClick={() => onNavigate("io-cases")}
-          className="text-left bg-paper/95 border border-stone/35 border-l-4 border-l-obsidian rounded-md p-4 flex items-center justify-between shadow-card hover:border-obsidian/45 transition-colors"
+          className="text-left px-5 py-4 hover:bg-graphite/60 transition-colors"
         >
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
-              Total Cases
-            </p>
-            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
+          <span className="cs-eyebrow text-stone block">Total Dossiers</span>
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-2xl font-mono font-semibold tabular-nums text-ivory">
               {data ? data.total_cases_count : "—"}
-            </p>
+            </span>
+            <FolderOpen className="h-4 w-4 text-champagne" aria-hidden="true" />
           </div>
-          <FolderOpen className="h-5 w-5 text-obsidian/45 shrink-0" aria-hidden="true" />
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate("io-cases")}
-          className="text-left bg-paper/95 border border-stone/35 border-l-4 border-l-champagne rounded-md p-4 flex items-center justify-between shadow-card hover:border-champagne transition-colors"
+          className="text-left px-5 py-4 hover:bg-graphite/60 transition-colors"
         >
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
-              Active Cases
-            </p>
-            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
+          <span className="cs-eyebrow text-stone block">Active Investigations</span>
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-2xl font-mono font-semibold tabular-nums text-champagne">
               {data ? data.active_investigations_count : "—"}
-            </p>
+            </span>
+            <CheckCircle2 className="h-4 w-4 text-champagne" aria-hidden="true" />
           </div>
-          <CheckCircle2 className="h-5 w-5 text-champagne shrink-0" aria-hidden="true" />
         </button>
 
-        <div className="bg-paper/95 border border-stone/35 border-l-4 border-l-stone rounded-md p-4 flex items-center justify-between shadow-card">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
-              Pending Reviews
-            </p>
-            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
-              {data ? data.pending_evidence_reviews_count : "—"}
-            </p>
+        <button
+          type="button"
+          onClick={() => onNavigate("io-evidence")}
+          className="text-left px-5 py-4 hover:bg-graphite/60 transition-colors"
+        >
+          <span className="cs-eyebrow text-stone block">Evidence Queue</span>
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span className="text-2xl font-mono font-semibold tabular-nums text-ivory">
+              {data ? pendingCount : "—"}
+            </span>
+            <Clock className="h-4 w-4 text-stone" aria-hidden="true" />
           </div>
-          <Clock className="h-5 w-5 text-obsidian/45 shrink-0" aria-hidden="true" />
-        </div>
+        </button>
 
-        <div className="bg-paper/95 border border-stone/35 border-l-4 border-l-crimson rounded-md p-4 flex items-center justify-between shadow-card">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-obsidian/60 font-mono">
-              Warnings
-            </p>
-            <p className="text-3xl font-semibold font-mono tabular-nums text-obsidian mt-1">
-              {data ? data.processing_warnings_count : "—"}
-            </p>
+        <button
+          type="button"
+          onClick={() => onNavigate("io-evidence")}
+          className="text-left px-5 py-4 hover:bg-graphite/60 transition-colors"
+        >
+          <span className="cs-eyebrow text-stone block">Processing Alerts</span>
+          <div className="mt-1.5 flex items-baseline justify-between">
+            <span
+              className={`text-2xl font-mono font-semibold tabular-nums ${
+                warningsCount > 0 ? "text-crimson" : "text-ivory"
+              }`}
+            >
+              {data ? warningsCount : "—"}
+            </span>
+            <AlertTriangle
+              className={`h-4 w-4 ${warningsCount > 0 ? "text-crimson" : "text-stone"}`}
+              aria-hidden="true"
+            />
           </div>
-          <AlertTriangle className="h-5 w-5 text-crimson shrink-0" aria-hidden="true" />
-        </div>
+        </button>
       </section>
 
-      {/* Main 2-Column Content: Recent Cases + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-6">
-          <section className="bg-white/90 border border-stone/40 rounded-lg shadow-[0_2px_10px_rgba(23,23,23,0.05)] overflow-hidden">
-            <div className="px-5 py-4 border-b border-stone/25 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-obsidian">
-                Recent Cases
-              </h2>
+      {/* Main Asymmetric Workstation Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-8 space-y-6">
+          {/* Active Investigation Lead Dossier */}
+          {leadCase && (
+            <section className="bg-paper border border-stone/40 border-l-4 border-l-burgundy rounded-sm p-5 shadow-panel space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="cs-eyebrow text-burgundy">
+                      Primary Active Dossier
+                    </span>
+                    {leadCase.crime_number.includes("DEMO") && (
+                      <Badge tone="accent" mono>
+                        SYNTHETIC DEMO DATA
+                      </Badge>
+                    )}
+                    <Badge tone="ivory" mono>
+                      {leadCase.status.replace(/_/g, " ").toUpperCase()}
+                    </Badge>
+                  </div>
+                  <h2 className="text-lg font-bold text-obsidian mt-1.5">
+                    {leadCase.crime_number} &mdash; {leadCase.title}
+                  </h2>
+                  <p className="text-xs text-obsidian/70 mt-0.5">
+                    {leadCase.police_station}, {leadCase.district} &bull; Last updated{" "}
+                    {new Date(leadCase.updated_at).toLocaleString()}
+                  </p>
+                </div>
+
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => onOpenCase(leadCase.id)}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <span>Open Case Dossier</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </Button>
+              </div>
+
+              {/* Next Actions Strip */}
+              <div className="pt-3 border-t border-stone/25 flex flex-wrap items-center gap-2">
+                <span className="cs-eyebrow text-obsidian/60 mr-1">
+                  Next Actions:
+                </span>
+                <Button
+                  variant="ivory"
+                  size="sm"
+                  leftIcon={<FolderUp className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => onNavigate("io-evidence")}
+                >
+                  Evidence Vault
+                </Button>
+                <Button
+                  variant="ivory"
+                  size="sm"
+                  leftIcon={<Network className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => onNavigate("io-ai-assistant")}
+                >
+                  Graph &amp; Verify Findings
+                </Button>
+                <Button
+                  variant="ivory"
+                  size="sm"
+                  leftIcon={<FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+                  onClick={() => onNavigate("io-reports")}
+                >
+                  Prepare Report
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* Recently Accessed Cases */}
+          <section className="bg-paper/95 border border-stone/40 rounded-sm shadow-panel overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-stone/25 flex items-center justify-between">
+              <div>
+                <p className="cs-eyebrow text-obsidian/60">Case Registry</p>
+                <h2 className="text-sm font-semibold text-obsidian mt-0.5">
+                  Recently Accessed Investigations
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => onNavigate("io-cases")}
-                className="inline-flex items-center gap-1 text-xs font-medium text-obsidian/75 hover:text-obsidian"
+                className="inline-flex items-center gap-1 text-xs font-medium text-burgundy hover:underline"
               >
-                <span>View All</span>
+                <span>View All Cases</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
@@ -219,7 +328,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
                   surface="ivory"
                   icon={<FolderOpen className="h-5 w-5" aria-hidden="true" />}
                   title="No Active Investigations Assigned"
-                  description="Zero cases exist in the database for your account. Create a new case and manually assign its local evidence folder to begin."
+                  description="Zero cases exist in the database for your account. Create a new case or open the synthetic UPI fraud demonstration case."
                   action={
                     <div className="flex flex-wrap items-center justify-center gap-2">
                       <Button
@@ -257,16 +366,23 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             </div>
           </section>
 
-          {/* Pending Evidence & Recent Case Activity */}
+          {/* Evidence Activity & Recent Investigation Events */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm">
-              <h2 className="text-sm font-semibold text-obsidian mb-3">
-                Pending Evidence Reviews
-              </h2>
+            <section className="bg-paper/95 border border-stone/40 rounded-sm p-5 shadow-panel">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="cs-eyebrow text-obsidian/60">Intake &amp; Integrity</p>
+                  <h2 className="text-sm font-semibold text-obsidian mt-0.5">
+                    Evidence Processing Activity
+                  </h2>
+                </div>
+                <Badge tone={pendingItems.length > 0 ? "accent" : "ivory"} mono>
+                  {pendingItems.length} QUEUED
+                </Badge>
+              </div>
               {pendingItems.length === 0 ? (
                 <p className="text-xs text-obsidian/65 leading-relaxed">
-                  No evidence files awaiting review or carrying processing
-                  warnings.
+                  All uploaded evidence files have completed intake or have no active processing warnings.
                 </p>
               ) : (
                 <ul className="space-y-2.5 text-xs">
@@ -287,14 +403,18 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
               )}
             </section>
 
-            <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm">
-              <h2 className="text-sm font-semibold text-obsidian mb-3">
-                Recent Case Activity
-              </h2>
+            <section className="bg-paper/95 border border-stone/40 rounded-sm p-5 shadow-panel">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <p className="cs-eyebrow text-obsidian/60">Chronological Log</p>
+                  <h2 className="text-sm font-semibold text-obsidian mt-0.5">
+                    Recent Investigation Events
+                  </h2>
+                </div>
+              </div>
               {activities.length === 0 ? (
                 <p className="text-xs text-obsidian/65 leading-relaxed">
-                  Case creation, evidence folder assignment, and report events
-                  will appear here chronologically.
+                  Case creation, evidence intake, verification, and report events appear here chronologically.
                 </p>
               ) : (
                 <ul className="space-y-2.5 text-xs">
@@ -315,30 +435,44 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
           </div>
         </div>
 
-        {/* Right Column: Quick Actions + Workstation Readiness */}
-        <div className="space-y-6">
-          <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm space-y-3">
-            <h2 className="text-base font-semibold text-obsidian">
+        {/* Right Desk Rail: Alerts, Verification Triage, Quick Actions, System */}
+        <div className="lg:col-span-4 space-y-6">
+          <section className="bg-obsidian text-ivory border border-stone/25 rounded-sm p-5 shadow-panel space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="cs-eyebrow text-champagne">
+                Alerts &amp; Officer Verification
+              </span>
+              <ShieldAlert className="h-4 w-4 text-champagne" aria-hidden="true" />
+            </div>
+            <p className="text-xs text-ivory/85 leading-relaxed">
+              {warningsCount > 0
+                ? `${warningsCount} evidence file(s) carry parsing or integrity warnings requiring officer inspection.`
+                : "Review extracted entity links in the Relationship Graph and mark findings as Officer Verified before generating formal reports."}
+            </p>
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full"
+              leftIcon={<Bot className="h-3.5 w-3.5" aria-hidden="true" />}
+              onClick={() => onNavigate("io-ai-assistant")}
+            >
+              Open Intelligence &amp; Verification
+            </Button>
+          </section>
+
+          <section className="bg-paper/95 border border-stone/40 rounded-sm p-5 shadow-panel space-y-2.5">
+            <p className="cs-eyebrow text-obsidian/60">Direct Workflows</p>
+            <h2 className="text-sm font-semibold text-obsidian pb-1">
               Quick Actions
             </h2>
-
-            <Button
-              variant="danger"
-              size="lg"
-              className="w-full bg-[#672323] hover:bg-[#531B1B]"
-              leftIcon={<FilePlus2 className="h-4 w-4" aria-hidden="true" />}
-              onClick={onCreateNewCase}
-            >
-              New Case
-            </Button>
 
             {onOpenSampleCase && (
               <Button
                 variant="ivory"
                 size="md"
-                className="w-full border-champagne/70"
+                className="w-full border-champagne/70 justify-start"
                 isLoading={isLoadingSampleCase}
-                leftIcon={<Network className="h-4 w-4" aria-hidden="true" />}
+                leftIcon={<Network className="h-4 w-4 text-burgundy" aria-hidden="true" />}
                 onClick={onOpenSampleCase}
               >
                 Open Sample UPI Fraud Case
@@ -348,7 +482,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             <Button
               variant="ivory"
               size="md"
-              className="w-full"
+              className="w-full justify-start"
               leftIcon={<FolderUp className="h-4 w-4" aria-hidden="true" />}
               onClick={() => onNavigate("io-evidence")}
             >
@@ -358,7 +492,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             <Button
               variant="ivory"
               size="md"
-              className="w-full"
+              className="w-full justify-start"
               leftIcon={<Network className="h-4 w-4" aria-hidden="true" />}
               onClick={() => onNavigate("io-ai-assistant")}
             >
@@ -368,7 +502,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             <Button
               variant="ivory"
               size="md"
-              className="w-full"
+              className="w-full justify-start"
               leftIcon={<FileText className="h-4 w-4" aria-hidden="true" />}
               onClick={() => onNavigate("io-reports")}
             >
@@ -376,26 +510,29 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
             </Button>
           </section>
 
-          <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm space-y-2.5 text-xs">
+          <section className="bg-paper/95 border border-stone/40 rounded-sm p-5 shadow-panel space-y-2.5 text-xs">
+            <p className="cs-eyebrow text-obsidian/60">Runtime Telemetry</p>
             <h2 className="text-sm font-semibold text-obsidian">
               Workstation Status
             </h2>
             <div className="flex justify-between py-1.5 border-b border-stone/20">
-              <span className="text-obsidian/70">Offline Mode</span>
+              <span className="text-obsidian/70">Operation Mode</span>
               <span className="font-mono font-medium text-obsidian">
-                {data?.system_readiness.offline_mode ? "Enforced" : "Local"}
+                {data?.system_readiness.offline_mode ? "Offline Enforced" : "Web / Local"}
               </span>
             </div>
             <div className="flex justify-between py-1.5 border-b border-stone/20">
-              <span className="text-obsidian/70">Database</span>
+              <span className="text-obsidian/70">PostgreSQL</span>
               <span className="font-mono font-medium text-obsidian">
                 {data?.system_readiness.database_status ?? "—"}
               </span>
             </div>
             <div className="flex justify-between py-1.5">
-              <span className="text-obsidian/70">Local AI Model</span>
+              <span className="text-obsidian/70">AI Engine</span>
               <span className="font-mono font-medium text-obsidian">
-                {data?.system_readiness.model_status ?? "—"}
+                {data?.system_readiness.model_status === "available"
+                  ? "Local GGUF Ready"
+                  : "Deterministic Retrieval"}
               </span>
             </div>
           </section>

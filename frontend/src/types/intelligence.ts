@@ -146,6 +146,7 @@ export interface GraphEdgeItem {
     | "analytical_indicator"
     | "ambiguous_identity";
   weight: number;
+  directed?: boolean;
   label: string;
   confidence_note: string;
   supporting_sources: SourceCitationItem[];

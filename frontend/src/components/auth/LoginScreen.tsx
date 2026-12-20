@@ -9,9 +9,7 @@ import {
   ShieldCheck,
   User as UserIcon,
 } from "lucide-react";
-import investigationSceneImg from "../../assets/images/left-investigation-scene.jpg";
 import goldJusticeShieldImg from "../../assets/images/gold-justice-shield.png";
-import courthouseBackdropImg from "../../assets/images/courthouse-backdrop.jpg";
 import { AlertBanner, Button, Input } from "../ui";
 import {
   ApiError,
@@ -214,98 +212,110 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   return (
     <div className="relative h-screen w-full overflow-hidden bg-ivory text-obsidian flex flex-col">
       {/* Main Diagonal Split Canvas */}
-      <div className="relative flex-1 min-h-0 flex">
-        {/* Right Warm Ivory Panel with Subtle Courthouse Columns Backdrop */}
+      <div className="relative flex-1 min-h-0 flex overflow-y-auto lg:overflow-hidden">
+        {/* Right Warm Ivory Forensic Dossier Surface */}
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 w-full lg:w-[58%] bg-ivory overflow-hidden"
-        >
-          <img
-            src={courthouseBackdropImg}
-            alt=""
-            className="h-full w-full object-cover object-right opacity-95 select-none pointer-events-none"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "radial-gradient(circle at 46% 48%, rgba(245, 241, 232, 0.84) 0%, rgba(245, 241, 232, 0.38) 65%, rgba(245, 241, 232, 0.12) 100%)",
-            }}
-          />
-        </div>
+          className="absolute inset-0 bg-ivory cs-forensic-grid"
+        />
 
-        {/* Diagonal Burgundy Ribbon & Soft Depth Shadow Seam matching exact reference */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-          className="hidden lg:block pointer-events-none absolute inset-y-0 left-0 w-[63%] h-full z-10 drop-shadow-[10px_0_18px_rgba(23,23,23,0.22)]"
-        >
-          <polygon points="94.5,0 97.4,0 75.4,100 72.5,100" fill="#4B1919" />
-          <polygon points="97.4,0 99.6,0 77.6,100 75.4,100" fill="#ECE2CE" />
-        </svg>
-
-        {/* Left Full Photographic Investigation Panel with Diagonal Cut */}
+        {/* Left Obsidian Forensic Briefing Panel */}
         <aside
-          aria-label="CyberSleuth AI Forensic Backdrop"
-          className="hidden lg:block relative w-[60%] h-full shrink-0 z-10 overflow-hidden bg-obsidian"
-          style={{
-            clipPath: "polygon(0 0, 99.2% 0, 76.2% 100%, 0 100%)",
-          }}
+          aria-label="CyberSleuth AI Forensic Workstation Overview"
+          className="hidden lg:flex relative w-[52%] h-full shrink-0 z-10 overflow-hidden bg-obsidian text-ivory flex-col justify-between p-12 border-r border-champagne/25"
         >
-          <img
-            src={investigationSceneImg}
-            alt="Forensic investigation desk with Lady Justice statue, police caution tape, evidence photographs, and magnifying glass over latent fingerprint"
-            className="h-full w-full object-cover object-center select-none"
-          />
-
-          {/* Moody vignette focusing upper-center dark space for crisp branding while keeping foreground fingerprint sharp */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background:
-                "radial-gradient(ellipse at 45% 28%, rgba(16,16,16,0.78) 0%, rgba(16,16,16,0.38) 52%, rgba(16,16,16,0.22) 100%)",
-            }}
+            className="pointer-events-none absolute inset-0 cs-forensic-dots opacity-35"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-burgundy via-champagne to-obsidian"
           />
 
-          {/* Centered Gold Justice Shield & Brand Wordmark */}
-          <div className="absolute top-[11%] left-[6%] right-[18%] flex flex-col items-center text-center space-y-3">
+          <div className="relative z-10 flex items-center gap-4">
             <img
               src={goldJusticeShieldImg}
               alt="CyberSleuth AI Gold Justice Shield"
-              className="h-24 w-auto object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.85)]"
+              className="h-14 w-auto object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.75)]"
             />
-            <div className="space-y-1.5">
-              <h2 className="text-[40px] leading-none font-sans font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.75)]">
-                CyberSleuth{" "}
-                <span className="text-champagne">AI</span>
+            <div>
+              <span className="cs-eyebrow text-champagne block">
+                Digital Forensics &amp; Evidence Intelligence
+              </span>
+              <h2 className="text-3xl font-sans font-bold tracking-tight text-ivory mt-1">
+                CyberSleuth <span className="text-champagne">AI</span>
               </h2>
-              <p className="text-sm text-ivory/90 tracking-wide">
-                AI-Assisted Cybercrime Investigation
+            </div>
+          </div>
+
+          <div className="relative z-10 max-w-lg space-y-6">
+            <div className="space-y-2 border-l-2 border-champagne pl-5">
+              <p className="cs-eyebrow text-stone">Investigation Protocol</p>
+              <p className="font-serif text-2xl leading-snug text-ivory">
+                Trace telecom, IPDR, and financial evidence with verifiable chain-of-custody provenance.
               </p>
-              <div className="flex items-center justify-center gap-3 pt-1.5">
-                <span className="h-px w-10 bg-champagne/65" />
-                <p className="text-xs font-medium text-champagne tracking-[0.12em]">
-                  Investigate &bull; Analyse &bull; Solve
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
+                <p className="cs-eyebrow text-champagne">01 // Intake</p>
+                <p className="text-xs text-ivory/90 mt-1 font-medium">
+                  SHA-256 Sealed Evidence &amp; Multi-Format Parsers
                 </p>
-                <span className="h-px w-10 bg-champagne/65" />
+              </div>
+              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
+                <p className="cs-eyebrow text-champagne">02 // Graph</p>
+                <p className="text-xs text-ivory/90 mt-1 font-medium">
+                  Directed Entity Links &amp; Chronological Timeline
+                </p>
+              </div>
+              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
+                <p className="cs-eyebrow text-champagne">03 // Copilot</p>
+                <p className="text-xs text-ivory/90 mt-1 font-medium">
+                  Citation-Grounded Retrieval &amp; Statutory Guardrails
+                </p>
+              </div>
+              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
+                <p className="cs-eyebrow text-champagne">04 // Dossier</p>
+                <p className="text-xs text-ivory/90 mt-1 font-medium">
+                  Officer Verification &amp; Immutable PDF/DOCX Reports
+                </p>
               </div>
             </div>
           </div>
+
+          <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-stone border-t border-stone/15 pt-4">
+            <span>CASE ISOLATION // RBAC ENFORCED</span>
+            <span className="text-champagne">APPEND-ONLY AUDIT CHAIN</span>
+          </div>
         </aside>
 
-        {/* Right Warm Ivory Login Area */}
-        <main className="relative z-20 flex-1 flex items-center justify-center px-6 py-8 lg:-ml-10 lg:pr-14">
-          <div className="w-full max-w-[360px] space-y-5">
-            <div className="text-center space-y-1.5">
-              <h1 className="text-[32px] leading-tight font-sans font-bold text-obsidian tracking-tight">
-                {isBootstrapMode ? "Initialize Admin" : "Welcome Back"}
+        {/* Right Warm Ivory Authentication Dossier */}
+        <main className="relative z-20 flex-1 flex items-center justify-center px-4 sm:px-6 py-8">
+          <div className="w-full max-w-[390px] bg-paper/95 border border-stone/40 rounded-sm shadow-panel p-6 sm:p-8 space-y-5">
+            <div className="lg:hidden flex items-center justify-center gap-2.5 pb-2 border-b border-stone/25">
+              <img
+                src={goldJusticeShieldImg}
+                alt="CyberSleuth AI Shield"
+                className="h-8 w-auto object-contain"
+              />
+              <span className="font-sans text-lg font-bold text-obsidian">
+                CyberSleuth <span className="text-champagne-ink">AI</span>
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <p className="cs-eyebrow text-burgundy">
+                {isBootstrapMode ? "Initial Provisioning" : "Workstation Access"}
+              </p>
+              <h1 className="text-2xl sm:text-[28px] leading-tight font-sans font-bold text-obsidian tracking-tight">
+                {isBootstrapMode ? "Initialize Admin" : "Operator Sign In"}
               </h1>
-              <p className="text-sm text-obsidian/70">
+              <p className="text-xs text-obsidian/70">
                 {isBootstrapMode
                   ? "Provision the initial Police Administrator account"
-                  : "Sign in to continue your investigation"}
+                  : "Authenticate to access your isolated case workspace"}
               </p>
             </div>
 
