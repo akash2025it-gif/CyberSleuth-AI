@@ -156,6 +156,7 @@ export function bootstrapInitialAdmin(payload: {
   password: string;
   badge_number?: string;
   rank_title?: string;
+  setup_token?: string;
 }): Promise<UserSummary> {
   return requestJson<UserSummary>("/api/v1/auth/bootstrap-admin", {
     method: "POST",

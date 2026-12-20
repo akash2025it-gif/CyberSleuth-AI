@@ -78,6 +78,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [fullName, setFullName] = useState("");
   const [badgeNumber, setBadgeNumber] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [setupToken, setSetupToken] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -145,6 +146,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
+    if (isBrowserWebMode() && !setupToken.trim()) {
+      setErrorMessage(
+        "Enter the INITIAL_SETUP_TOKEN configured in your backend environment.",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await bootstrapInitialAdmin({
@@ -152,12 +160,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         full_name: fullName.trim(),
         password,
         badge_number: badgeNumber.trim() || undefined,
+        setup_token: setupToken.trim() || undefined,
       });
       setSuccessMessage(
         "Initial Police Administrator account provisioned. Sign in with your new credentials.",
       );
       setPassword("");
       setConfirmPassword("");
+      setSetupToken("");
       await onBootstrapComplete();
     } catch (err) {
       setErrorMessage(
@@ -387,6 +397,21 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   className="rounded-md"
                   required
                 />
+                {isBrowserWebMode() && (
+                  <Input
+                    label="Initial Setup Token"
+                    hideLabel
+                    surface="ivory"
+                    leftIcon={<ShieldCheck className="h-4 w-4" />}
+                    type="password"
+                    autoComplete="off"
+                    placeholder="Initial Setup Token (from Render Env)"
+                    value={setupToken}
+                    onChange={(e) => setSetupToken(e.target.value)}
+                    className="rounded-md"
+                    required
+                  />
+                )}
                 <label className="flex items-center gap-2 text-xs text-obsidian/75 cursor-pointer select-none">
                   <input
                     type="checkbox"
