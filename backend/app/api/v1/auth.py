@@ -27,6 +27,7 @@ from app.services.audit_service import append_audit_log
 from app.services.auth_service import (
     authenticate_user,
     bootstrap_initial_admin,
+    create_judge_demo_session,
     lock_session,
     logout_session,
     requires_initial_setup,
@@ -172,6 +173,55 @@ def post_login(
     )
     login_rate_limiter.reset_key(rate_key)
 
+    max_age = settings.session_absolute_timeout_hours * 3600
+    response.set_cookie(
+        key=settings.auth_cookie_name,
+        value=raw_token,
+        max_age=max_age,
+        path="/api",
+        httponly=True,
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    response.set_cookie(
+        key=settings.csrf_cookie_name,
+        value=secrets.token_urlsafe(32),
+        max_age=max_age,
+        path="/",
+        httponly=False,
+        secure=settings.effective_cookie_secure,
+        samesite=settings.cookie_samesite,
+    )
+    return AuthResponse(
+        access_token=raw_token,
+        user=_to_user_summary(user),
+        session=_to_session_summary(session, settings),
+    )
+
+
+@router.post("/judge-demo", response_model=AuthResponse)
+def post_judge_demo_login(
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthResponse:
+    """Create an isolated Investigating Officer demo session with synthetic UPI fraud data."""
+    client_ip = (request.client.host if request.client else None) or "unknown"
+    rate_key = f"judge_demo:{client_ip}"
+    allowed, retry_after = login_rate_limiter.check_and_record(
+        rate_key,
+        max_attempts=settings.login_rate_limit_max_attempts,
+        window_seconds=settings.login_rate_limit_window_seconds,
+    )
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many demo session requests. Please try again later.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    user, session, raw_token = create_judge_demo_session(db, settings)
     max_age = settings.session_absolute_timeout_hours * 3600
     response.set_cookie(
         key=settings.auth_cookie_name,

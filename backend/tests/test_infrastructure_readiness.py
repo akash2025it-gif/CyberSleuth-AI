@@ -53,8 +53,7 @@ def test_multi_judge_concurrent_login_sample_case_and_isolation(tmp_path: Path) 
     db_url = f"sqlite+pysqlite:///{db_file.as_posix()}"
     engine = create_engine(
         db_url,
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+        connect_args={"check_same_thread": False, "timeout": 30},
         future=True,
     )
     Base.metadata.create_all(bind=engine)
@@ -220,3 +219,69 @@ def test_postgres_bytea_evidence_storage_survives_cache_wipe_and_0009_ddl(
         assert "CREATE TABLE evidence_blobs" in sql_out
     finally:
         get_settings.cache_clear()
+
+
+def test_judge_demo_endpoint_isolation_admin_block_and_setup_preservation(tmp_path: Path) -> None:
+    db_file = tmp_path / "judge_demo.db"
+    db_url = f"sqlite+pysqlite:///{db_file.as_posix()}"
+    engine = create_engine(db_url, connect_args={"check_same_thread": False}, future=True)
+    Base.metadata.create_all(bind=engine)
+    TestingSession = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    cfg = Settings(
+        database_url=db_url,
+        deployment_mode="web",
+        app_env="production",
+        session_secret_key="test-web-session-secret-key-at-least-32-chars",
+        initial_setup_token="test-initial-setup-token-123456",
+        cors_origins=["https://cybersleuth-ai.vercel.app"],
+        storage_backend_type="postgres_bytea",
+        persistent_storage_configured=True,
+        case_workspaces_root=tmp_path / "cases",
+        reports_output_root=tmp_path / "reports",
+        audit_export_root=tmp_path / "audit",
+        local_models_dir=tmp_path / "models",
+    )
+    app = create_app()
+
+    def _override_db():
+        db = TestingSession()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = _override_db
+    app.dependency_overrides[get_settings] = lambda: cfg
+    client = TestClient(app)
+
+    # Judge 1 enters demo before any Admin exists
+    j1 = client.post("/api/v1/auth/judge-demo")
+    assert j1.status_code == 200, j1.text
+    j1_data = j1.json()
+    assert j1_data["user"]["role"] == "investigating_officer"
+
+    # Initial Admin setup must STILL be available with INITIAL_SETUP_TOKEN
+    setup_status = client.get("/api/v1/auth/setup-status")
+    assert setup_status.status_code == 200
+    assert setup_status.json()["requires_initial_setup"] is True
+
+    # Judge 2 enters demo independently
+    j2 = client.post("/api/v1/auth/judge-demo")
+    assert j2.status_code == 200, j2.text
+    j2_data = j2.json()
+    assert j1_data["user"]["id"] != j2_data["user"]["id"]
+
+    t1 = j1_data["access_token"]
+    t2 = j2_data["access_token"]
+
+    # Both judges are strictly blocked from Admin endpoints
+    for tok in (t1, t2):
+        assert client.get("/api/v1/admin/dashboard", headers={"Authorization": f"Bearer {tok}"}).status_code == 403
+        assert client.get("/api/v1/admin/users", headers={"Authorization": f"Bearer {tok}"}).status_code == 403
+
+    # Each judge has their own pre-seeded synthetic UPI case and cannot access the other's
+    c1 = client.get("/api/v1/cases", headers={"Authorization": f"Bearer {t1}"}).json()["items"][0]["id"]
+    c2 = client.get("/api/v1/cases", headers={"Authorization": f"Bearer {t2}"}).json()["items"][0]["id"]
+    assert c1 != c2
+    assert client.get(f"/api/v1/cases/{c1}", headers={"Authorization": f"Bearer {t2}"}).status_code == 403

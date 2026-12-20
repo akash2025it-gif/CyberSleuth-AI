@@ -174,6 +174,12 @@ export function loginWithCredentials(payload: {
   });
 }
 
+export function enterJudgeDemoApi(): Promise<AuthResponse> {
+  return requestJson<AuthResponse>("/api/v1/auth/judge-demo", {
+    method: "POST",
+  });
+}
+
 export function fetchSessionState(token: string): Promise<SessionStateResponse> {
   return requestJson<SessionStateResponse>("/api/v1/auth/session", {
     method: "GET",

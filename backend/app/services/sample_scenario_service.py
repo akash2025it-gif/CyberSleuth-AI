@@ -114,12 +114,14 @@ def create_or_get_sample_upi_fraud_case(
         created_by_id=officer.id,
     )
     db.add(case)
-    db.flush()
+    db.commit()
+    db.refresh(case)
 
     storage = get_evidence_storage(settings)
     now = datetime.now(timezone.utc)
     evidence_ids: list[str] = []
 
+    stored_items = []
     for filename, category, csv_text in _SAMPLE_EVIDENCE_FILES:
         raw_bytes = csv_text.encode("utf-8")
         stored = storage.save_stream(
@@ -128,6 +130,9 @@ def create_or_get_sample_upi_fraud_case(
             stream=io.BytesIO(raw_bytes),
             max_bytes=settings.max_evidence_upload_bytes,
         )
+        stored_items.append((filename, category, stored))
+
+    for filename, category, stored in stored_items:
         ev = EvidenceFile(
             case_id=case.id,
             relative_path=f"uploads/{stored.storage_key}",

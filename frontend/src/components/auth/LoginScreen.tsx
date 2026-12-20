@@ -16,6 +16,7 @@ import { AlertBanner, Button, Input } from "../ui";
 import {
   ApiError,
   bootstrapInitialAdmin,
+  enterJudgeDemoApi,
   fetchSystemHealth,
   loginWithCredentials,
 } from "../../lib/api";
@@ -125,6 +126,25 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             ? "Unable to reach CyberSleuth AI backend service."
             : "Unable to reach local CyberSleuth AI backend service on 127.0.0.1:8741.",
         );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleJudgeDemo = async () => {
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setSuccessMessage(null);
+    setIsSubmitting(true);
+    try {
+      const auth = await enterJudgeDemoApi();
+      onAuthenticated(auth);
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Unable to start Judge Demo session. Please try again.");
       }
     } finally {
       setIsSubmitting(false);
@@ -262,7 +282,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <span className="text-champagne">AI</span>
               </h2>
               <p className="text-sm text-ivory/90 tracking-wide">
-                Digital Forensics &amp; Investigation
+                AI-Assisted Cybercrime Investigation
               </p>
               <div className="flex items-center justify-center gap-3 pt-1.5">
                 <span className="h-px w-10 bg-champagne/65" />
@@ -525,7 +545,23 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 <span>or</span>
                 <span className="h-px flex-1 bg-stone/40" />
               </div>
-              <p className="inline-flex items-center justify-center gap-1.5 text-xs text-obsidian/75">
+
+              <Button
+                type="button"
+                variant="ivory"
+                size="lg"
+                isLoading={isSubmitting}
+                disabled={!backendReachable}
+                onClick={() => void handleJudgeDemo()}
+                className="w-full h-11 rounded-md text-sm font-semibold border-champagne/80 text-obsidian hover:bg-white shadow-sm"
+              >
+                Enter Judge Demo (Synthetic IO Sandbox)
+              </Button>
+              <p className="text-[11px] text-obsidian/65 leading-snug">
+                Instant isolated Investigating Officer session with synthetic UPI fraud evidence. No Admin access or setup token required.
+              </p>
+
+              <p className="inline-flex items-center justify-center gap-1.5 text-xs text-obsidian/75 pt-1">
                 <ShieldCheck className="h-4 w-4 text-obsidian/65" aria-hidden="true" />
                 <span>Secure. Trusted. For a Safer Tomorrow.</span>
               </p>

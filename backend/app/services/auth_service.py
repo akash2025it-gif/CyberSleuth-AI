@@ -59,9 +59,14 @@ def validate_password_policy(password: str) -> None:
 
 
 def requires_initial_setup(db: Session) -> bool:
-    """Return True iff no user accounts exist in the database yet."""
-    total_users = db.execute(select(func.count(User.id))).scalar_one() or 0
-    return int(total_users) == 0
+    """Return True iff no Administrator account exists in the database yet."""
+    admin_count = (
+        db.execute(
+            select(func.count(User.id)).where(User.role == UserRole.ADMINISTRATOR.value)
+        ).scalar_one()
+        or 0
+    )
+    return int(admin_count) == 0
 
 
 def bootstrap_initial_admin(
@@ -261,6 +266,66 @@ def authenticate_user(
     db.refresh(user)
     db.refresh(session)
     return user, session, raw_token
+
+
+def create_judge_demo_session(
+    db: Session,
+    settings: Settings,
+) -> tuple[User, UserSession, str]:
+    """Provision an isolated Investigating Officer demo user, session, and synthetic UPI case."""
+    import secrets
+    from app.services.sample_scenario_service import create_or_get_sample_upi_fraud_case
+
+    now = datetime.now(timezone.utc)
+    suffix = secrets.token_hex(4)
+    username = f"judge_demo_{suffix}"
+    ephemeral_secret = secrets.token_urlsafe(32)
+
+    demo_user = User(
+        username=username,
+        full_name=f"Hackathon Judge ({suffix.upper()})",
+        badge_number=f"DEMO-{suffix.upper()}",
+        rank_title="Judge Evaluator (Synthetic IO)",
+        role=UserRole.INVESTIGATING_OFFICER.value,
+        password_hash=hash_password(ephemeral_secret, rounds=settings.bcrypt_rounds),
+        is_active=True,
+        last_login_at=now,
+    )
+    db.add(demo_user)
+    db.flush()
+
+    raw_token = generate_session_token()
+    secret = resolve_session_secret(settings)
+    token_hash = hash_session_token(raw_token, secret)
+
+    session = UserSession(
+        user_id=demo_user.id,
+        token_hash=token_hash,
+        is_locked=False,
+        last_activity_at=now,
+        expires_at=now + timedelta(hours=settings.session_absolute_timeout_hours),
+    )
+    db.add(session)
+    db.flush()
+
+    append_audit_log(
+        db,
+        actor_id=demo_user.id,
+        actor_username=demo_user.username,
+        actor_role=demo_user.role,
+        action="JUDGE_DEMO_SESSION_STARTED",
+        resource_type="session",
+        resource_id=str(session.id),
+        outcome="success",
+        details={"synthetic_demo_only": True, "role": demo_user.role},
+    )
+    db.commit()
+    db.refresh(demo_user)
+    db.refresh(session)
+
+    # Pre-seed the isolated synthetic UPI fraud case for immediate judge exploration.
+    create_or_get_sample_upi_fraud_case(db, officer=demo_user, settings=settings)
+    return demo_user, session, raw_token
 
 
 def validate_session_token(
