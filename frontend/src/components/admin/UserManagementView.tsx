@@ -113,8 +113,8 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
       header: "Operator",
       render: (row) => (
         <div>
-          <p className="font-semibold text-obsidian">{row.full_name}</p>
-          <p className="font-mono text-[11px] text-obsidian/70">
+          <p className="font-semibold text-white">{row.full_name}</p>
+          <p className="font-mono text-[11px] text-slate-400">
             @{row.username}
             {row.badge_number ? ` • ${row.badge_number}` : ""}
           </p>
@@ -168,10 +168,10 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian">
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white">
             User Management
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
+          <p className="text-sm text-slate-400 mt-1">
             Provision Investigating Officer and Administrator accounts with
             bcrypt hashing and auditable role separation.
           </p>
@@ -243,7 +243,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="new-user-role"
-                  className="text-xs font-medium tracking-wide uppercase text-obsidian/80"
+                  className="text-xs font-medium tracking-wide uppercase text-slate-300"
                 >
                   Assigned Role
                 </label>
@@ -251,7 +251,7 @@ export const UserManagementView: React.FC<UserManagementViewProps> = ({
                   id="new-user-role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="h-10 px-3 rounded-sm text-sm bg-ivory text-obsidian border border-stone/60 focus:border-obsidian"
+                  className="h-10 px-3 rounded-md text-sm bg-navy-950 text-white border border-slate-700 focus:border-forensic-cyan"
                 >
                   <option value="investigating_officer">
                     Investigating Officer

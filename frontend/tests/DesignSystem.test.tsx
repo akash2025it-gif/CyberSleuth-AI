@@ -6,12 +6,12 @@ import { PALETTE } from "../src/design-system/tokens";
 
 describe("CyberSleuth AI Design System (Milestone 1)", () => {
   it("enforces the exact approved palette tokens", () => {
-    expect(PALETTE.obsidian).toBe("#171717");
-    expect(PALETTE.graphite).toBe("#292929");
-    expect(PALETTE.warmIvory).toBe("#F5F1E8");
-    expect(PALETTE.champagne).toBe("#B99A65");
-    expect(PALETTE.stone).toBe("#A7A196");
-    expect(PALETTE.mutedCrimson).toBe("#8D3939");
+    expect(PALETTE.midnightNavy).toBe("#060D1A");
+    expect(PALETTE.elevatedNavy).toBe("#0B1528");
+    expect(PALETTE.surfaceNavy).toBe("#111F38");
+    expect(PALETTE.forensicBlue).toBe("#2563EB");
+    expect(PALETTE.cyanHighlight).toBe("#22D3EE");
+    expect(PALETTE.restrainedAmber).toBe("#F59E0B");
   });
 
   it("renders accessible input error alerts and honest empty table state", () => {

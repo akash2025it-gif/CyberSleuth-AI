@@ -52,8 +52,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       header: "Name",
       render: (row) => (
         <div>
-          <p className="font-semibold text-obsidian">{row.full_name}</p>
-          <p className="font-mono text-[11px] text-obsidian/65">
+          <p className="font-semibold text-white">{row.full_name}</p>
+          <p className="font-mono text-[11px] text-slate-400">
             @{row.username}
           </p>
         </div>
@@ -62,16 +62,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     {
       key: "role",
       header: "Role",
-      render: (row) =>
-        row.role === "administrator"
-          ? "Administrator"
-          : "Investigating Officer",
+      render: (row) => (
+        <span className="text-slate-200">
+          {row.role === "administrator"
+            ? "Administrator"
+            : "Investigating Officer"}
+        </span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       render: (row) => (
-        <Badge tone={row.is_active ? "ivory" : "critical"} mono>
+        <Badge tone={row.is_active ? "accent" : "critical"} mono>
           {row.is_active ? "Active" : "Inactive"}
         </Badge>
       ),
@@ -81,22 +84,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const isHealthy = data?.system_readiness.database_status === "connected";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      {/* Header matching approved Administrator Dashboard mockup */}
+    <div className="max-w-7xl mx-auto space-y-6 cs-fade-in">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
+          <p className="cs-eyebrow text-forensic-cyan">
+            Police Cyber Governance &bull; Security Operations
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white tracking-tight mt-1">
             Administrator Dashboard
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
             System overview and management &bull; Signed in as{" "}
-            <span className="font-medium text-obsidian">{user.full_name}</span>
+            <span className="font-medium text-white">{user.full_name}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Button
-            variant="ivory"
+            variant="secondary"
             size="sm"
             isLoading={isLoading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -105,7 +110,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             Refresh
           </Button>
           <Button
-            variant="danger"
+            variant="primary"
             size="sm"
             leftIcon={<Users className="h-3.5 w-3.5" aria-hidden="true" />}
             onClick={() => onNavigate("admin-users")}
@@ -123,71 +128,70 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         />
       )}
 
-      {/* 4 KPI Metric Cards */}
+      {/* 4 Telemetry Cards */}
       <section
         aria-label="Administrator Metrics"
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        <div className="bg-white/90 border border-stone/40 rounded-lg p-5 flex items-center gap-4 shadow-[0_2px_10px_rgba(23,23,23,0.05)]">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-stone/40 flex items-center justify-center text-obsidian shrink-0">
+        <div className="cs-glass-card rounded-xl p-5 flex items-center gap-4">
+          <div className="h-11 w-11 rounded-lg bg-forensic-blue/20 border border-forensic-blue/40 flex items-center justify-center text-forensic-blue-bright shrink-0">
             <Users className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Total Users</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-xs text-slate-400 font-medium">Total Users</p>
+            <p className="text-2xl font-bold font-mono text-white mt-0.5">
               {data ? data.total_users_count : "—"}
             </p>
           </div>
         </div>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
+        <div className="cs-glass-card rounded-xl p-5 flex items-center gap-4">
+          <div className="h-11 w-11 rounded-lg bg-cyan-500/15 border border-cyan-400/35 flex items-center justify-center text-forensic-cyan shrink-0">
             <UserCheck className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Active Users</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-xs text-slate-400 font-medium">Active Users</p>
+            <p className="text-2xl font-bold font-mono text-white mt-0.5">
               {data ? activeUsersTotal : "—"}
             </p>
           </div>
         </div>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
+        <div className="cs-glass-card rounded-xl p-5 flex items-center gap-4">
+          <div className="h-11 w-11 rounded-lg bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-400 shrink-0">
             <ScrollText className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">Audit Events</p>
-            <p className="text-2xl font-semibold font-mono text-obsidian mt-0.5">
+            <p className="text-xs text-slate-400 font-medium">Audit Events</p>
+            <p className="text-2xl font-bold font-mono text-white mt-0.5">
               {data ? data.audit_events_count : "—"}
             </p>
           </div>
         </div>
 
-        <div className="bg-white/85 border border-stone/35 rounded-sm p-5 flex items-center gap-4 shadow-sm">
-          <div className="h-11 w-11 rounded-full bg-ivory border border-champagne/60 flex items-center justify-center text-champagne shrink-0">
+        <div className="cs-glass-card rounded-xl p-5 flex items-center gap-4">
+          <div className="h-11 w-11 rounded-lg bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400 shrink-0">
             <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <div>
-            <p className="text-xs text-obsidian/70 font-medium">System Health</p>
-            <p className="text-xl font-semibold text-obsidian mt-0.5">
+            <p className="text-xs text-slate-400 font-medium">System Health</p>
+            <p className="text-xl font-bold text-white mt-0.5">
               {data ? (isHealthy ? "Healthy" : "Degraded") : "—"}
             </p>
           </div>
         </div>
       </section>
 
-      {/* Main 2-Column Content: User Management + System Information */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <section className="lg:col-span-2 bg-white/85 border border-stone/35 rounded-sm shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-stone/25 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-obsidian">
+        <section className="lg:col-span-2 cs-glass-card rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-white">
               User Management
             </h2>
             <button
               type="button"
               onClick={() => onNavigate("admin-users")}
-              className="inline-flex items-center gap-1 text-xs font-medium text-obsidian/75 hover:text-obsidian"
+              className="inline-flex items-center gap-1 text-xs font-medium text-forensic-cyan hover:underline"
             >
               <span>View All</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -212,74 +216,74 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </section>
 
         <div className="space-y-6">
-          <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm space-y-3">
-            <h2 className="text-base font-semibold text-obsidian">
+          <section className="cs-glass-card rounded-xl p-5 space-y-3">
+            <h2 className="text-base font-semibold text-white">
               System Information
             </h2>
-            <dl className="divide-y divide-stone/20 text-xs">
+            <dl className="divide-y divide-slate-800 text-xs">
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-obsidian/70">Model</dt>
-                <dd className="font-mono font-medium text-obsidian truncate max-w-[190px]">
+                <dt className="text-slate-400">Model</dt>
+                <dd className="font-mono font-medium text-forensic-cyan truncate max-w-[190px]">
                   {data?.system_readiness.active_model_filename ?? "—"}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-obsidian/70">Model Weights</dt>
-                <dd className="font-mono font-medium text-obsidian">
+                <dt className="text-slate-400">Model Weights</dt>
+                <dd className="font-mono font-medium text-amber-300">
                   {data?.system_readiness.model_status ?? "—"}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-obsidian/70">Database</dt>
-                <dd className="font-mono font-medium text-obsidian">
+                <dt className="text-slate-400">Database</dt>
+                <dd className="font-mono font-medium text-emerald-400">
                   {data?.system_readiness.database_status ?? "—"}
                 </dd>
               </div>
               <div className="py-2.5 flex items-center justify-between gap-2">
-                <dt className="text-obsidian/70">Inactivity Lock</dt>
-                <dd className="font-mono font-medium text-obsidian">
+                <dt className="text-slate-400">Inactivity Lock</dt>
+                <dd className="font-mono font-medium text-white">
                   {data?.system_readiness.inactivity_timeout_minutes ?? 30} min
                 </dd>
               </div>
             </dl>
           </section>
 
-          <section className="bg-white/85 border border-stone/35 rounded-sm p-5 shadow-sm space-y-2.5">
-            <h2 className="text-sm font-semibold text-obsidian">
+          <section className="cs-glass-card rounded-xl p-5 space-y-2.5">
+            <h2 className="text-sm font-semibold text-white">
               Governance Controls
             </h2>
             <Button
-              variant="ivory"
+              variant="secondary"
               size="md"
               className="w-full justify-start"
-              leftIcon={<ScrollText className="h-4 w-4 text-crimson" aria-hidden="true" />}
+              leftIcon={<ScrollText className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />}
               onClick={() => onNavigate("admin-audit")}
             >
               Inspect Append-Only Audit Logs
             </Button>
             <Button
-              variant="ivory"
+              variant="secondary"
               size="md"
               className="w-full justify-start"
-              leftIcon={<Shield className="h-4 w-4 text-crimson" aria-hidden="true" />}
+              leftIcon={<Shield className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />}
               onClick={() => onNavigate("admin-anonymisation")}
             >
               Data Anonymisation Entry
             </Button>
             <Button
-              variant="ivory"
+              variant="secondary"
               size="md"
               className="w-full justify-start"
-              leftIcon={<Bot className="h-4 w-4 text-crimson" aria-hidden="true" />}
+              leftIcon={<Bot className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />}
               onClick={() => onNavigate("admin-models")}
             >
               Local AI Model Status
             </Button>
             <Button
-              variant="ivory"
+              variant="secondary"
               size="md"
               className="w-full justify-start"
-              leftIcon={<Settings className="h-4 w-4 text-crimson" aria-hidden="true" />}
+              leftIcon={<Settings className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />}
               onClick={() => onNavigate("admin-config")}
             >
               System Configuration

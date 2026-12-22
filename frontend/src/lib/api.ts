@@ -47,6 +47,7 @@ import type {
   IntelligenceOverviewResponse,
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
+  InvestigationLeadsResponse,
   LegalAssistanceResponse,
   LocalModelStatusResponse,
   RelationshipGraphResponse,
@@ -986,6 +987,19 @@ export function openSampleUpiFraudCaseApi(token: string): Promise<CaseListItem> 
     method: "POST",
     token,
   });
+}
+
+export function fetchInvestigationLeadsApi(
+  token: string,
+  caseId: string,
+): Promise<InvestigationLeadsResponse> {
+  return requestJson<InvestigationLeadsResponse>(
+    `/api/v1/cases/${caseId}/intelligence/leads`,
+    {
+      method: "GET",
+      token,
+    },
+  );
 }
 
 export function fetchFindingVerificationsApi(

@@ -20,13 +20,13 @@ export const UnauthorizedScreen: React.FC<UnauthorizedScreenProps> = ({
         <div className="space-y-4">
           <div className="flex items-center gap-3 text-crimson">
             <ShieldAlert className="h-6 w-6 shrink-0" aria-hidden="true" />
-            <h1 className="text-xl font-sans font-bold text-obsidian">
+            <h1 className="text-xl font-sans font-bold text-white">
               Unauthorized Access Restricted
             </h1>
           </div>
-          <p className="text-xs text-obsidian/75 leading-relaxed">
+          <p className="text-xs text-slate-300 leading-relaxed">
             Your assigned role (
-            <span className="font-mono font-semibold text-obsidian">
+            <span className="font-mono font-semibold text-forensic-cyan">
               {currentRole}
             </span>
             ) does not hold clearance for{" "}

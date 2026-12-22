@@ -215,7 +215,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
 
   if (isLoading && !detail) {
     return (
-      <div className="max-w-7xl mx-auto py-12 text-xs font-mono text-obsidian/70">
+      <div className="max-w-7xl mx-auto py-12 text-xs font-mono text-forensic-cyan">
         Loading isolated case dossier...
       </div>
     );
@@ -239,29 +239,29 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
   const isClosed = detail.status === "closed";
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
-      {/* Breadcrumb + Header Actions matching Panel 4 of mockup */}
+    <div className="max-w-7xl mx-auto space-y-5 cs-fade-in">
+      {/* Breadcrumb + Header Actions */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1.5">
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-xs text-obsidian/70"
+            className="flex items-center gap-1.5 text-xs text-slate-400"
           >
             <button
               type="button"
               onClick={onBackToCases}
-              className="hover:text-obsidian font-medium"
+              className="hover:text-white font-medium"
             >
               Cases
             </button>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="font-mono font-semibold text-obsidian">
+            <span className="font-mono font-semibold text-forensic-cyan">
               {detail.crime_number}
             </span>
           </nav>
 
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white tracking-tight">
               {detail.crime_number}
             </h1>
             <Badge tone="accent" mono>
@@ -274,7 +274,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
             )}
           </div>
 
-          <p className="text-sm text-obsidian/75">
+          <p className="text-sm text-slate-300">
             {detail.title} &bull; {detail.incident_date} &bull;{" "}
             {detail.police_station}, {detail.district}
           </p>
@@ -282,17 +282,17 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="ivory"
+            variant="secondary"
             size="sm"
-            leftIcon={<Edit3 className="h-3.5 w-3.5" aria-hidden="true" />}
+            leftIcon={<Edit3 className="h-3.5 w-3.5 text-forensic-cyan" aria-hidden="true" />}
             onClick={() => setShowEditModal(true)}
           >
             Edit Case
           </Button>
           <Button
-            variant="ivory"
+            variant="secondary"
             size="sm"
-            leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+            leftIcon={<RefreshCw className="h-3.5 w-3.5 text-forensic-cyan" aria-hidden="true" />}
             onClick={() => {
               setNextStatus(isClosed ? "in_progress" : "pending_review");
               setShowStatusModal(true);
@@ -301,9 +301,9 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
             Change Status
           </Button>
           <Button
-            variant="ivory"
+            variant="secondary"
             size="sm"
-            className="text-crimson border-crimson/35 hover:border-crimson"
+            className="text-red-300 border-red-500/40 hover:border-red-400"
             leftIcon={
               isClosed ? (
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -325,8 +325,8 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
         <AlertBanner tone="critical" title="Case Error" message={error} />
       )}
 
-      {/* Interactive Sub-Tabs matching Panel 4 */}
-      <div className="border-b border-stone/35 flex items-center gap-6">
+      {/* Interactive Sub-Tabs */}
+      <div className="border-b border-slate-800 flex items-center gap-6">
         {(
           [
             ["overview", "Overview"],
@@ -343,8 +343,8 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               onClick={() => setActiveTab(tabKey)}
               className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
                 active
-                  ? "border-crimson text-obsidian font-semibold"
-                  : "border-transparent text-obsidian/65 hover:text-obsidian"
+                  ? "border-forensic-cyan text-white font-semibold"
+                  : "border-transparent text-slate-400 hover:text-slate-100"
               }`}
             >
               {label}
@@ -354,31 +354,31 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
       </div>
 
       {/* Main Content Card */}
-      <section className="bg-white/90 border border-stone/40 rounded-lg shadow-[0_2px_12px_rgba(23,23,23,0.06)] p-6">
+      <section className="cs-glass-card rounded-xl p-6">
         {(activeTab === "timeline" || activeTab === "activity" || activeTab === "overview") && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Vertical Chronological Timeline */}
             <div className="lg:col-span-5 space-y-4">
-              <h2 className="text-sm font-semibold text-obsidian uppercase tracking-wider">
+              <h2 className="text-sm font-semibold text-forensic-cyan uppercase tracking-wider font-mono">
                 {activeTab === "overview"
                   ? "Latest Case Events"
                   : "Chronological Timeline"}
               </h2>
-              <ol className="relative border-l-2 border-stone/35 ml-2 space-y-5 pl-5">
+              <ol className="relative border-l-2 border-forensic-cyan/40 ml-2 space-y-5 pl-5">
                 {detail.activities.map((act) => (
                   <li key={act.id} className="relative">
                     <span
                       aria-hidden="true"
-                      className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-champagne border-2 border-ivory"
+                      className="absolute -left-[27px] top-1 h-3 w-3 rounded-full bg-forensic-cyan border-2 border-navy-950 shadow-[0_0_8px_rgba(34,211,238,0.8)]"
                     />
-                    <p className="text-[11px] font-mono text-obsidian/60 flex items-center gap-1.5">
-                      <Clock className="h-3 w-3" aria-hidden="true" />
+                    <p className="text-[11px] font-mono text-slate-400 flex items-center gap-1.5">
+                      <Clock className="h-3 w-3 text-forensic-cyan" aria-hidden="true" />
                       {new Date(act.created_at).toLocaleString()}
                     </p>
-                    <p className="text-sm font-semibold text-obsidian mt-0.5">
+                    <p className="text-sm font-semibold text-white mt-0.5">
                       {act.summary}
                     </p>
-                    <p className="text-[11px] font-mono text-obsidian/55">
+                    <p className="text-[11px] font-mono text-slate-500">
                       {act.action_type}
                     </p>
                   </li>
@@ -387,38 +387,41 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
             </div>
 
             {/* Middle Case Summary Card */}
-            <div className="lg:col-span-4 bg-ivory/75 border border-stone/35 rounded-md p-5 space-y-3">
-              <h2 className="text-base font-semibold text-obsidian">
+            <div className="lg:col-span-4 bg-navy-900/85 border border-slate-700/70 rounded-xl p-5 space-y-3">
+              <h2 className="text-base font-semibold text-white">
                 Case Summary
               </h2>
               <dl className="space-y-2.5 text-xs">
                 <div className="flex justify-between gap-3">
-                  <dt className="text-obsidian/65">Crime Number</dt>
-                  <dd className="font-mono font-semibold text-obsidian">
+                  <dt className="text-slate-400">Crime Number</dt>
+                  <dd className="font-mono font-semibold text-forensic-cyan">
                     {detail.crime_number}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-obsidian/65">Police Station</dt>
-                  <dd className="font-medium text-obsidian">
+                  <dt className="text-slate-400">Police Station</dt>
+                  <dd className="font-medium text-white">
                     {detail.police_station}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-obsidian/65">District</dt>
-                  <dd className="font-medium text-obsidian">
+                  <dt className="text-slate-400">District</dt>
+                  <dd className="font-medium text-white">
                     {detail.district}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
-                  <dt className="text-obsidian/65">Evidence Folder</dt>
-                  <dd className="font-mono text-right text-obsidian truncate max-w-[180px]">
-                    {detail.evidence_folder_path || "Not assigned"}
+                  <dt className="text-slate-400">Evidence Folder</dt>
+                  <dd className="font-mono text-right text-slate-200 truncate max-w-[200px]">
+                    {detail.evidence_folder_path ||
+                      (detail.crime_number.includes("DEMO")
+                        ? "Synthetic Demo Bundle (Sealed)"
+                        : "Not assigned")}
                   </dd>
                 </div>
-                <div className="pt-2 border-t border-stone/30 space-y-1">
-                  <dt className="text-obsidian/65">Description</dt>
-                  <dd className="text-obsidian leading-relaxed">
+                <div className="pt-2 border-t border-slate-800 space-y-1">
+                  <dt className="text-slate-400">Description</dt>
+                  <dd className="text-slate-200 leading-relaxed">
                     {detail.description}
                   </dd>
                 </div>
@@ -426,9 +429,9 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
 
               <div className="pt-2">
                 <Button
-                  variant="danger"
+                  variant="primary"
                   size="sm"
-                  className="w-full bg-[#672323] hover:bg-[#531B1B]"
+                  className="w-full"
                   leftIcon={<FolderInput className="h-3.5 w-3.5" aria-hidden="true" />}
                   onClick={() => onAssignFolder(detail.id)}
                 >
@@ -439,15 +442,15 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               </div>
             </div>
 
-            {/* Right Forensic Gavel Image matching Panel 4 */}
+            {/* Right Forensic Card */}
             <div className="lg:col-span-3">
-              <div className="overflow-hidden rounded-md border border-stone/40 shadow-sm">
+              <div className="overflow-hidden rounded-xl border border-slate-700/70 shadow-panel bg-navy-950">
                 <img
                   src={gavelCardImg}
                   alt="Legal case docket and gavel"
-                  className="w-full h-48 object-cover object-center"
+                  className="w-full h-48 object-cover object-center opacity-85"
                 />
-                <div className="px-3.5 py-2.5 bg-obsidian text-ivory text-[11px] font-mono">
+                <div className="px-3.5 py-2.5 bg-navy-950 border-t border-slate-800 text-forensic-cyan text-[11px] font-mono">
                   Isolated Memory Scope: case:{detail.id.slice(0, 8)}
                 </div>
               </div>
@@ -456,46 +459,46 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
         )}
 
         {activeTab === "overview" && (
-          <div className="mt-6 pt-6 border-t border-stone/30 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Persistent Case Conversation Memory (FR-11.1–11.3) */}
-            <div className="bg-ivory/75 border border-stone/35 rounded-md p-5 space-y-4">
+            <div className="bg-navy-900/80 border border-slate-700/60 rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-crimson" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-obsidian">
+                  <MessageSquare className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-white">
                     Case Conversation Memory
                   </h3>
                 </div>
-                <Badge tone="ivory" mono>
+                <Badge tone="accent" mono>
                   {memoryContext?.message_count ?? 0} SAVED
                 </Badge>
               </div>
-              <p className="text-[11px] text-obsidian/70">
+              <p className="text-[11px] text-slate-400">
                 Persisted in local database and strictly isolated to{" "}
-                <span className="font-mono">{detail.crime_number}</span>. History
+                <span className="font-mono text-forensic-cyan">{detail.crime_number}</span>. History
                 restores automatically whenever this case is reopened.
               </p>
 
               <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                 {!memoryContext || memoryContext.messages.length === 0 ? (
-                  <p className="text-xs text-obsidian/60 italic py-2">
+                  <p className="text-xs text-slate-500 italic py-2">
                     No conversation memory messages saved for this case yet.
                   </p>
                 ) : (
                   memoryContext.messages.map((msg) => (
                     <div
                       key={msg.id}
-                      className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                      className="p-3 rounded-lg bg-navy-950/90 border border-slate-800 text-xs space-y-1"
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-obsidian/60">
-                        <span>
+                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                        <span className="text-forensic-cyan">
                           {msg.role.toUpperCase()} ({msg.language})
                         </span>
                         <span>
                           {new Date(msg.created_at).toLocaleString()}
                         </span>
                       </div>
-                      <p className="text-obsidian">{msg.content}</p>
+                      <p className="text-slate-100">{msg.content}</p>
                     </div>
                   ))
                 )}
@@ -507,7 +510,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                     aria-label="Conversation language"
                     value={messageLanguage}
                     onChange={(e) => setMessageLanguage(e.target.value)}
-                    className="h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                    className="h-9 px-2.5 text-xs bg-navy-950 border border-slate-700 rounded-md text-slate-100"
                   >
                     <option value="en">English</option>
                     <option value="ta">Tamil</option>
@@ -519,15 +522,14 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                     placeholder="Add case-specific investigation note or prompt..."
                     value={messageInput}
                     onChange={(e) => setMessageInput(e.target.value)}
-                    className="flex-1 h-9 px-3 text-xs bg-white border border-stone/45 rounded-sm text-obsidian placeholder:text-obsidian/45"
+                    className="flex-1 h-9 px-3 text-xs bg-navy-950 border border-slate-700 rounded-md text-white placeholder:text-slate-500"
                   />
                   <Button
                     type="submit"
-                    variant="danger"
+                    variant="primary"
                     size="sm"
                     isLoading={isSendingMessage}
                     leftIcon={<Send className="h-3.5 w-3.5" aria-hidden="true" />}
-                    className="bg-[#672323] hover:bg-[#531B1B]"
                   >
                     Save
                   </Button>
@@ -536,11 +538,11 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
             </div>
 
             {/* Cross-Case Common Data Identification (FR-2.4) */}
-            <div className="bg-ivory/75 border border-stone/35 rounded-md p-5 space-y-4">
+            <div className="bg-navy-900/80 border border-slate-700/60 rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Link2 className="h-4 w-4 text-crimson" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-obsidian">
+                  <Link2 className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-white">
                     Cross-Case Common Data
                   </h3>
                 </div>
@@ -555,7 +557,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   </Badge>
                 </div>
               </div>
-              <p className="text-[11px] text-obsidian/70 leading-relaxed">
+              <p className="text-[11px] text-slate-400 leading-relaxed">
                 {crossMatches?.coverage_note ??
                   "Evaluates registered case indicators and file hashes across your authorized cases."}
               </p>
@@ -568,7 +570,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   aria-label="Indicator type"
                   value={indType}
                   onChange={(e) => setIndType(e.target.value as IndicatorType)}
-                  className="sm:col-span-3 h-9 px-2 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  className="sm:col-span-3 h-9 px-2 text-xs bg-navy-950 border border-slate-700 rounded-md text-slate-100"
                 >
                   <option value="phone">Phone</option>
                   <option value="imei">IMEI</option>
@@ -582,7 +584,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   placeholder="Value (e.g. 9876543210)"
                   value={indValue}
                   onChange={(e) => setIndValue(e.target.value)}
-                  className="sm:col-span-4 h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  className="sm:col-span-4 h-9 px-2.5 text-xs bg-navy-950 border border-slate-700 rounded-md text-white placeholder:text-slate-500"
                 />
                 <input
                   type="text"
@@ -590,11 +592,11 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   placeholder="Source (e.g. FIR p.2)"
                   value={indSourceRef}
                   onChange={(e) => setIndSourceRef(e.target.value)}
-                  className="sm:col-span-3 h-9 px-2.5 text-xs bg-white border border-stone/45 rounded-sm text-obsidian"
+                  className="sm:col-span-3 h-9 px-2.5 text-xs bg-navy-950 border border-slate-700 rounded-md text-white placeholder:text-slate-500"
                 />
                 <Button
                   type="submit"
-                  variant="ivory"
+                  variant="secondary"
                   size="sm"
                   isLoading={isAddingIndicator}
                   leftIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -605,14 +607,14 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               </form>
 
               {indicators.length > 0 && (
-                <p className="text-[11px] font-mono text-obsidian/65">
+                <p className="text-[11px] font-mono text-slate-400">
                   Registered in this case: {indicators.length} indicator(s)
                 </p>
               )}
 
               <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
                 {!crossMatches || crossMatches.matches.length === 0 ? (
-                  <p className="text-xs text-obsidian/60 italic">
+                  <p className="text-xs text-slate-500 italic">
                     No verified cross-case common-data matches found across your
                     other assigned cases.
                   </p>
@@ -652,23 +654,23 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                     return (
                       <div
                         key={`${m.matched_case_id}-${m.indicator_type}-${idx}`}
-                        className="p-2.5 rounded-sm bg-white border border-stone/35 text-xs space-y-1"
+                        className="p-3 rounded-lg bg-navy-950/90 border border-slate-800 text-xs space-y-1"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                          <span className="font-semibold text-crimson">
+                          <span className="font-semibold text-forensic-cyan">
                             {m.indicator_type.toUpperCase()}: {m.normalized_value}
                           </span>
-                          <span className="text-obsidian font-semibold">
+                          <span className="text-white font-semibold">
                             &rarr; {m.matched_crime_number} ({m.matched_case_title})
                           </span>
                         </div>
-                        <p className="text-[11px] font-mono text-obsidian/70">
+                        <p className="text-[11px] font-mono text-slate-400">
                           {curSources.map(fmtSrc).join(" + ")} &harr;{" "}
                           {matchSources.map(fmtSrc).join(" + ")}
                         </p>
                         {m.ambiguity_warning && (
-                          <p className="text-[11px] text-crimson flex items-start gap-1">
-                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                          <p className="text-[11px] text-amber-300 flex items-start gap-1">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-400" />
                             <span>{m.ambiguity_warning}</span>
                           </p>
                         )}
@@ -685,17 +687,16 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold text-obsidian">
+                <h2 className="text-base font-semibold text-white">
                   Case Evidence Folder &amp; Integrity Status
                 </h2>
-                <p className="text-xs text-obsidian/70 mt-0.5">
+                <p className="text-xs text-slate-400 mt-0.5">
                   Each case is restricted to exactly one manually selected local folder. Original files remain strictly read-only.
                 </p>
               </div>
               <Button
-                variant="danger"
+                variant="primary"
                 size="md"
-                className="bg-[#672323] hover:bg-[#531B1B]"
                 leftIcon={<FolderInput className="h-4 w-4" aria-hidden="true" />}
                 onClick={() => onAssignFolder(detail.id)}
               >
@@ -705,9 +706,9 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               </Button>
             </div>
 
-            <div className="p-4 rounded-md bg-ivory/80 border border-stone/40 text-xs space-y-1.5">
-              <p className="font-semibold text-obsidian">Assigned Folder Path</p>
-              <p className="font-mono text-obsidian/80">
+            <div className="p-4 rounded-xl bg-navy-900/80 border border-slate-700/60 text-xs space-y-1.5">
+              <p className="font-semibold text-white">Assigned Folder Path</p>
+              <p className="font-mono text-forensic-cyan">
                 {detail.evidence_folder_path ??
                   "No evidence folder assigned yet. Click 'Assign Evidence Folder' to select one manually."}
               </p>
@@ -728,15 +729,16 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-lg bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
-            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+          <div className="w-full max-w-lg bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
               <h2 className="text-sm font-bold">Edit Case Details</h2>
               <button
                 type="button"
                 aria-label="Close edit modal"
                 onClick={() => setShowEditModal(false)}
+                className="text-slate-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -744,14 +746,12 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
             <form onSubmit={handleSaveEdit} className="p-5 space-y-3.5">
               <Input
                 label="Case Title"
-                surface="ivory"
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
                 required
               />
               <Input
                 label="Incident Date"
-                surface="ivory"
                 type="date"
                 value={editIncidentDate}
                 onChange={(e) => setEditIncidentDate(e.target.value)}
@@ -760,14 +760,12 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <Input
                   label="Police Station"
-                  surface="ivory"
                   value={editStation}
                   onChange={(e) => setEditStation(e.target.value)}
                   required
                 />
                 <Input
                   label="District"
-                  surface="ivory"
                   value={editDistrict}
                   onChange={(e) => setEditDistrict(e.target.value)}
                   required
@@ -776,7 +774,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="edit-case-desc"
-                  className="text-xs font-medium uppercase text-obsidian/80"
+                  className="text-xs font-medium uppercase text-slate-300"
                 >
                   Description
                 </label>
@@ -785,23 +783,22 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   rows={3}
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
-                  className="p-2.5 rounded-sm text-sm bg-white border border-stone/50"
+                  className="p-2.5 rounded-md text-sm bg-navy-950 text-white border border-slate-700"
                   required
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
-                  variant="ivory"
+                  variant="secondary"
                   onClick={() => setShowEditModal(false)}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  variant="danger"
+                  variant="primary"
                   isLoading={isSavingEdit}
-                  className="bg-[#672323] hover:bg-[#531B1B]"
                 >
                   Save Changes
                 </Button>
@@ -816,15 +813,16 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 bg-obsidian/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
-            <header className="px-5 py-3.5 bg-obsidian text-ivory flex items-center justify-between">
+          <div className="w-full max-w-md bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden">
+            <header className="px-5 py-3.5 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
               <h2 className="text-sm font-bold">Update Case Status</h2>
               <button
                 type="button"
                 aria-label="Close status modal"
                 onClick={() => setShowStatusModal(false)}
+                className="text-slate-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -833,7 +831,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="status-select"
-                  className="text-xs font-medium uppercase text-obsidian/80"
+                  className="text-xs font-medium uppercase text-slate-300"
                 >
                   Target Status
                 </label>
@@ -841,7 +839,7 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
                   id="status-select"
                   value={nextStatus}
                   onChange={(e) => setNextStatus(e.target.value)}
-                  className="h-10 px-3 rounded-sm text-sm bg-white border border-stone/50"
+                  className="h-10 px-3 rounded-md text-sm bg-navy-950 text-white border border-slate-700"
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">In Progress</option>
@@ -852,7 +850,6 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               </div>
               <Input
                 label="Reason (Logged to Activity & Audit Trail)"
-                surface="ivory"
                 placeholder="Enter official reason for status change"
                 value={statusReason}
                 onChange={(e) => setStatusReason(e.target.value)}
@@ -861,16 +858,15 @@ export const CaseDetailView: React.FC<CaseDetailViewProps> = ({
               <div className="flex justify-end gap-2 pt-2">
                 <Button
                   type="button"
-                  variant="ivory"
+                  variant="secondary"
                   onClick={() => setShowStatusModal(false)}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  variant="danger"
+                  variant="primary"
                   isLoading={isSavingStatus}
-                  className="bg-[#672323] hover:bg-[#531B1B]"
                 >
                   Confirm Status Change
                 </Button>

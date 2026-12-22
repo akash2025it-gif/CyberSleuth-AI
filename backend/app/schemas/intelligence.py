@@ -278,6 +278,88 @@ class InvestigationChatRequest(BaseModel):
     require_llm_narrative: bool = False
 
 
+class ToolExecutionTrace(BaseModel):
+    tool_name: str
+    status: Literal["ok", "empty", "error", "blocked"] = "ok"
+    duration_ms: float = 0.0
+    summary: str = ""
+    citations_count: int = 0
+    inputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolCatalogItem(BaseModel):
+    name: str
+    category: Literal[
+        "telecom_profiling",
+        "temporal_analysis",
+        "financial_analysis",
+        "correlation",
+        "cross_case",
+        "evidence_and_guidance",
+        "document_drafting",
+    ]
+    description: str
+    parameters: dict[str, str] = Field(default_factory=dict)
+    read_only: bool = True
+
+
+class ToolExecuteRequest(BaseModel):
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolExecutionResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    tool_name: str
+    status: Literal["ok", "empty", "error", "blocked"] = "ok"
+    duration_ms: float = 0.0
+    summary: str
+    inputs: dict[str, Any] = Field(default_factory=dict)
+    data: dict[str, Any] = Field(default_factory=dict)
+    citations: list[SourceCitationItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    error: str | None = None
+
+
+class InvestigationLeadItem(BaseModel):
+    lead_id: str
+    target_key: str
+    lead_type: Literal[
+        "frequent_contact",
+        "night_communication",
+        "cross_case_match",
+        "call_before_transaction",
+        "rapid_credit_debit",
+        "repeated_round_transfer",
+        "shared_identifier",
+        "call_forwarding_indicator",
+        "activity_spike",
+        "evidence_gap",
+    ]
+    severity: Literal["high", "medium", "low"]
+    finding: str
+    why_it_matters: str
+    supporting_records: list[str] = Field(default_factory=list)
+    source_references: list[SourceCitationItem] = Field(default_factory=list)
+    confidence_and_limitations: str
+    suggested_next_action: str
+    verification_status: Literal["pending", "verified", "rejected"] = "pending"
+    verification_notes: str | None = None
+    verified_by_name: str | None = None
+
+
+class InvestigationLeadsResponse(BaseModel):
+    case_id: uuid.UUID
+    crime_number: str
+    total_leads: int = 0
+    high_priority_count: int = 0
+    pending_review_count: int = 0
+    verified_count: int = 0
+    rejected_count: int = 0
+    disclaimer: str
+    leads: list[InvestigationLeadItem] = Field(default_factory=list)
+
+
 class InvestigationChatResponse(BaseModel):
     case_id: uuid.UUID
     crime_number: str
@@ -289,6 +371,7 @@ class InvestigationChatResponse(BaseModel):
     analytical_indicators: list[str] = Field(default_factory=list)
     hypotheses_and_gaps: list[str] = Field(default_factory=list)
     citations: list[SourceCitationItem] = Field(default_factory=list)
+    tools_executed: list[ToolExecutionTrace] = Field(default_factory=list)
     unsupported_or_insufficient: bool = False
     prompt_injection_blocked: bool = False
     model_status: LocalModelStatusResponse
@@ -331,7 +414,7 @@ class EvidenceTimelineResponse(BaseModel):
     undated_events: list[TimelineEventItem] = Field(default_factory=list)
 
 
-FindingTargetKind = Literal["node", "edge", "correlation"]
+FindingTargetKind = Literal["node", "edge", "correlation", "lead"]
 FindingVerificationStatus = Literal["verified", "rejected", "pending"]
 
 

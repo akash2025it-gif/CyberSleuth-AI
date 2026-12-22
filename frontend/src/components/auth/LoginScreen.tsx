@@ -1,15 +1,21 @@
 import React, { useEffect, useState } from "react";
 import {
+  Activity,
+  ArrowRight,
+  Bot,
   Cpu,
   Database,
   Eye,
   EyeOff,
   Lock,
   LogIn,
+  Network,
+  Scale,
   ShieldCheck,
   User as UserIcon,
 } from "lucide-react";
-import goldJusticeShieldImg from "../../assets/images/gold-justice-shield.png";
+import policeCyberLoginImg from "../../assets/images/police-cyber-login.jpg";
+import cybersleuthShieldImg from "../../assets/images/cybersleuth-shield.jpg";
 import { AlertBanner, Button, Input } from "../ui";
 import {
   ApiError,
@@ -27,7 +33,10 @@ const REMEMBERED_USERNAME_KEY = "cybersleuth_remembered_username";
 function readRememberedUsername(): string {
   if (isBrowserWebMode()) return "";
   try {
-    if (typeof window !== "undefined" && typeof window.localStorage?.getItem === "function") {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.localStorage?.getItem === "function"
+    ) {
       return window.localStorage.getItem(REMEMBERED_USERNAME_KEY) || "";
     }
   } catch {
@@ -39,7 +48,10 @@ function readRememberedUsername(): string {
 function writeRememberedUsername(username: string | null): void {
   if (isBrowserWebMode()) return;
   try {
-    if (typeof window === "undefined" || typeof window.localStorage?.setItem !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.localStorage?.setItem !== "function"
+    ) {
       return;
     }
     if (username) {
@@ -67,6 +79,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 }) => {
   const isBootstrapMode = Boolean(setupStatus?.requires_initial_setup);
 
+  const [authTab, setAuthTab] = useState<"officer" | "judge">("officer");
   const [username, setUsername] = useState(() => readRememberedUsername());
   const [rememberMe, setRememberMe] = useState(() =>
     Boolean(readRememberedUsername()),
@@ -210,112 +223,158 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       : "Local AI Ready (Offline)";
 
   return (
-    <div className="relative h-screen w-full overflow-hidden bg-ivory text-obsidian flex flex-col">
-      {/* Main Diagonal Split Canvas */}
-      <div className="relative flex-1 min-h-0 flex overflow-y-auto lg:overflow-hidden">
-        {/* Right Warm Ivory Forensic Dossier Surface */}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-ivory cs-forensic-grid"
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-navy-950 text-slate-100 flex flex-col">
+      {/* Full-bleed Police Cybercrime Command Centre Photograph */}
+      <div aria-hidden="true" className="fixed inset-0 z-0">
+        <img
+          src={policeCyberLoginImg}
+          alt=""
+          className="h-full w-full object-cover object-center opacity-75"
         />
+        <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-900/75 to-navy-950/92" />
+        <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-transparent to-navy-950/60" />
+      </div>
 
-        {/* Left Obsidian Forensic Briefing Panel */}
-        <aside
+      {/* Main Content Grid */}
+      <div className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-between max-w-7xl w-full mx-auto px-6 sm:px-10 py-8 lg:py-12 gap-10">
+        {/* Left Hero Narrative & Forensics Capabilities */}
+        <section
           aria-label="CyberSleuth AI Forensic Workstation Overview"
-          className="hidden lg:flex relative w-[52%] h-full shrink-0 z-10 overflow-hidden bg-obsidian text-ivory flex-col justify-between p-12 border-r border-champagne/25"
+          className="w-full lg:w-[54%] flex flex-col justify-between space-y-8 lg:min-h-[540px]"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 cs-forensic-dots opacity-35"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-burgundy via-champagne to-obsidian"
-          />
-
-          <div className="relative z-10 flex items-center gap-4">
-            <img
-              src={goldJusticeShieldImg}
-              alt="CyberSleuth AI Gold Justice Shield"
-              className="h-14 w-auto object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.75)]"
-            />
-            <div>
-              <span className="cs-eyebrow text-champagne block">
-                Digital Forensics &amp; Evidence Intelligence
-              </span>
-              <h2 className="text-3xl font-sans font-bold tracking-tight text-ivory mt-1">
-                CyberSleuth <span className="text-champagne">AI</span>
-              </h2>
-            </div>
-          </div>
-
-          <div className="relative z-10 max-w-lg space-y-6">
-            <div className="space-y-2 border-l-2 border-champagne pl-5">
-              <p className="cs-eyebrow text-stone">Investigation Protocol</p>
-              <p className="font-serif text-2xl leading-snug text-ivory">
-                Trace telecom, IPDR, and financial evidence with verifiable chain-of-custody provenance.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
-                <p className="cs-eyebrow text-champagne">01 // Intake</p>
-                <p className="text-xs text-ivory/90 mt-1 font-medium">
-                  SHA-256 Sealed Evidence &amp; Multi-Format Parsers
-                </p>
-              </div>
-              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
-                <p className="cs-eyebrow text-champagne">02 // Graph</p>
-                <p className="text-xs text-ivory/90 mt-1 font-medium">
-                  Directed Entity Links &amp; Chronological Timeline
-                </p>
-              </div>
-              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
-                <p className="cs-eyebrow text-champagne">03 // Copilot</p>
-                <p className="text-xs text-ivory/90 mt-1 font-medium">
-                  Citation-Grounded Retrieval &amp; Statutory Guardrails
-                </p>
-              </div>
-              <div className="p-3.5 bg-graphite/65 border border-stone/20 rounded-sm">
-                <p className="cs-eyebrow text-champagne">04 // Dossier</p>
-                <p className="text-xs text-ivory/90 mt-1 font-medium">
-                  Officer Verification &amp; Immutable PDF/DOCX Reports
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-10 flex items-center justify-between text-[11px] font-mono text-stone border-t border-stone/15 pt-4">
-            <span>CASE ISOLATION // RBAC ENFORCED</span>
-            <span className="text-champagne">APPEND-ONLY AUDIT CHAIN</span>
-          </div>
-        </aside>
-
-        {/* Right Warm Ivory Authentication Dossier */}
-        <main className="relative z-20 flex-1 flex items-center justify-center px-4 sm:px-6 py-8">
-          <div className="w-full max-w-[390px] bg-paper/95 border border-stone/40 rounded-sm shadow-panel p-6 sm:p-8 space-y-5">
-            <div className="lg:hidden flex items-center justify-center gap-2.5 pb-2 border-b border-stone/25">
+          {/* Top Brand Lockup */}
+          <div className="flex items-center gap-4 cs-fade-in">
+            <div className="h-14 w-14 rounded-xl overflow-hidden border border-forensic-cyan/50 shadow-cyanGlow bg-navy-900 shrink-0">
               <img
-                src={goldJusticeShieldImg}
+                src={cybersleuthShieldImg}
                 alt="CyberSleuth AI Shield"
-                className="h-8 w-auto object-contain"
+                className="h-full w-full object-cover"
               />
-              <span className="font-sans text-lg font-bold text-obsidian">
-                CyberSleuth <span className="text-champagne-ink">AI</span>
-              </span>
             </div>
-
-            <div className="space-y-1">
-              <p className="cs-eyebrow text-burgundy">
-                {isBootstrapMode ? "Initial Provisioning" : "Workstation Access"}
+            <div>
+              <h2 className="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-white">
+                CyberSleuth{" "}
+                <span className="text-forensic-cyan">AI</span>
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                AI-Powered Digital Forensics &amp; Cybercrime Investigation
               </p>
-              <h1 className="text-2xl sm:text-[28px] leading-tight font-sans font-bold text-obsidian tracking-tight">
-                {isBootstrapMode ? "Initialize Admin" : "Operator Sign In"}
+            </div>
+          </div>
+
+          {/* Main Headline */}
+          <div className="space-y-4 max-w-xl cs-fade-in">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-forensic-blue/15 border border-forensic-cyan/30 text-forensic-cyan text-[11px] font-mono uppercase tracking-widest">
+              <span className="h-1.5 w-1.5 rounded-full bg-forensic-cyan animate-pulse" />
+              Police Cyber Forensics Workstation
+            </div>
+            <h1 className="text-4xl sm:text-5xl font-sans font-extrabold tracking-tight text-white leading-[1.12]">
+              Investigate. Analyse.{" "}
+              <span className="text-forensic-cyan">Uncover.</span>
+            </h1>
+            <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-lg">
+              Building a safer digital India with intelligent forensics,
+              verifiable chain-of-custody evidence, and entity link analysis.
+            </p>
+          </div>
+
+          {/* Capability Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+            {[
+              {
+                icon: <Activity className="h-4 w-4 text-forensic-cyan" />,
+                label: "Smart Analysis",
+              },
+              {
+                icon: <Network className="h-4 w-4 text-forensic-cyan" />,
+                label: "Evidence Correlation",
+              },
+              {
+                icon: <Bot className="h-4 w-4 text-forensic-cyan" />,
+                label: "AI Copilot",
+              },
+              {
+                icon: <ShieldCheck className="h-4 w-4 text-forensic-cyan" />,
+                label: "Secure & Reliable",
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg bg-navy-800/75 border border-slate-700/60 backdrop-blur-md"
+              >
+                <span className="shrink-0">{item.icon}</span>
+                <span className="text-xs font-medium text-slate-200 leading-tight">
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* Unit Badge */}
+          <div className="hidden lg:flex items-center gap-4 text-xs text-slate-400 font-mono pt-2">
+            <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-navy-900/80 border border-slate-700/70 text-amber-300">
+              <Scale className="h-3.5 w-3.5 text-amber-400" />
+              Police Cyber Forensics Unit
+            </span>
+            <span>CASE ISOLATION // RBAC ENFORCED</span>
+          </div>
+        </section>
+
+        {/* Right Glassmorphic Authentication Panel */}
+        <main className="w-full max-w-[420px] cs-fade-in">
+          <div className="cs-glass-card rounded-xl p-6 sm:p-8 space-y-5">
+            {/* Segmented Mode Tabs */}
+            {!isBootstrapMode && (
+              <div
+                role="tablist"
+                aria-label="Authentication Mode"
+                className="grid grid-cols-2 p-1 rounded-lg bg-navy-950/80 border border-slate-700/70"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === "officer"}
+                  onClick={() => setAuthTab("officer")}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-semibold transition-all ${
+                    authTab === "officer"
+                      ? "bg-forensic-blue text-white shadow-glow"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  Officer Login
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authTab === "judge"}
+                  onClick={() => setAuthTab("judge")}
+                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-semibold transition-all ${
+                    authTab === "judge"
+                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                >
+                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                  Judge Demo
+                </button>
+              </div>
+            )}
+
+            <div className="text-center space-y-1">
+              <h1 className="text-2xl font-sans font-bold text-white tracking-tight">
+                {isBootstrapMode
+                  ? "Initialize Admin"
+                  : authTab === "judge"
+                    ? "Judge Demo Sandbox"
+                    : "Welcome Back"}
               </h1>
-              <p className="text-xs text-obsidian/70">
+              <p className="text-xs text-slate-400">
                 {isBootstrapMode
                   ? "Provision the initial Police Administrator account"
-                  : "Authenticate to access your isolated case workspace"}
+                  : authTab === "judge"
+                    ? "Launch an isolated Investigating Officer workspace with synthetic UPI fraud evidence"
+                    : "Sign in to continue your investigation"}
               </p>
             </div>
 
@@ -325,20 +384,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 title="Local Backend Service Unreachable"
                 message={
                   isBrowserWebMode()
-                    ? "Unable to connect to the CyberSleuth AI API server. Verify server availability before signing in."
-                    : "Start the FastAPI backend on 127.0.0.1:8741 before signing in."
+                    ? "Unable to reach the CyberSleuth AI API service. Check network connectivity or backend status."
+                    : "Start the local CyberSleuth AI FastAPI service on 127.0.0.1:8741 before signing in."
                 }
               />
             )}
-
-            {backendReachable &&
-              setupStatus?.database_status !== "connected" && (
-                <AlertBanner
-                  tone="critical"
-                  title="Local Database Unavailable"
-                  message={`Database status is '${setupStatus?.database_status}'. Configure PostgreSQL in .env and apply migrations.`}
-                />
-              )}
 
             {errorMessage && (
               <AlertBanner
@@ -347,271 +397,266 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 message={errorMessage}
               />
             )}
-
             {infoMessage && (
               <AlertBanner
                 tone="info"
-                title="Credential Assistance"
+                title="Account Recovery"
                 message={infoMessage}
               />
             )}
-
             {successMessage && (
               <AlertBanner
                 tone="success"
-                title="Administrator Provisioned"
+                title="Provisioning Complete"
                 message={successMessage}
               />
             )}
 
             {isBootstrapMode ? (
               <form
-                onSubmit={handleBootstrapSubmit}
+                onSubmit={(e) => void handleBootstrapSubmit(e)}
                 className="space-y-3"
                 noValidate
               >
                 <Input
-                  label="Administrator Username"
-                  hideLabel
-                  surface="ivory"
-                  leftIcon={<UserIcon className="h-4 w-4" />}
+                  label="Admin Username"
+                  placeholder="e.g., admin.cyber"
                   autoComplete="username"
-                  placeholder="Administrator Username"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  className="rounded-md"
                   required
                 />
                 <Input
                   label="Full Name"
-                  hideLabel
-                  surface="ivory"
-                  placeholder="Full Name"
+                  placeholder="e.g., Inspector Rajesh Kumar"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="rounded-md"
                   required
                 />
                 <Input
-                  label="Badge ID"
-                  hideLabel
-                  surface="ivory"
-                  placeholder="Service / Badge ID (Optional)"
+                  label="Badge / Service ID"
+                  placeholder="e.g., IPS-CYB-001"
                   value={badgeNumber}
                   onChange={(e) => setBadgeNumber(e.target.value)}
-                  className="rounded-md"
-                />
-                <Input
-                  label="Password"
-                  hideLabel
-                  surface="ivory"
-                  leftIcon={<Lock className="h-4 w-4" />}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Password (min 10 chars, upper/lower/digit)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="rounded-md"
-                  required
-                />
-                <Input
-                  label="Confirm Password"
-                  hideLabel
-                  surface="ivory"
-                  leftIcon={<Lock className="h-4 w-4" />}
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder="Confirm Password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="rounded-md"
-                  required
                 />
                 {isBrowserWebMode() && (
                   <Input
                     label="Initial Setup Token"
-                    hideLabel
-                    surface="ivory"
-                    leftIcon={<ShieldCheck className="h-4 w-4" />}
                     type="password"
-                    autoComplete="off"
-                    placeholder="Initial Setup Token (from Render Env)"
+                    placeholder="Configured INITIAL_SETUP_TOKEN"
                     value={setupToken}
                     onChange={(e) => setSetupToken(e.target.value)}
-                    className="rounded-md"
                     required
                   />
                 )}
-                <label className="flex items-center gap-2 text-xs text-obsidian/75 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={showPassword}
-                    onChange={(e) => setShowPassword(e.target.checked)}
-                    className="accent-crimson"
-                  />
-                  Show password characters
-                </label>
+                <Input
+                  label="Password (min 10 characters)"
+                  type="password"
+                  placeholder="Minimum 10 characters"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <Input
+                  label="Confirm Password"
+                  type="password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                />
                 <Button
                   type="submit"
-                  variant="danger"
+                  variant="primary"
                   size="lg"
                   isLoading={isSubmitting}
                   disabled={!backendReachable}
-                  className="w-full h-11 rounded-md shadow-sm bg-[#672323] hover:bg-[#531B1B]"
+                  className="w-full"
                 >
                   Provision Administrator
                 </Button>
               </form>
-            ) : (
-              <form
-                onSubmit={handleLoginSubmit}
-                className="space-y-3.5"
-                noValidate
-              >
-                <Input
-                  label="Username"
-                  hideLabel
-                  surface="ivory"
-                  leftIcon={<UserIcon className="h-4 w-4" />}
-                  autoComplete="username"
-                  placeholder="Username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="rounded-md shadow-sm"
-                  required
-                />
+            ) : authTab === "judge" ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-lg bg-navy-950/75 border border-amber-500/30 space-y-2 text-xs text-slate-300">
+                  <p className="font-semibold text-amber-300 flex items-center gap-1.5">
+                    <Scale className="h-3.5 w-3.5" />
+                    Synthetic Evaluation Environment
+                  </p>
+                  <p className="leading-relaxed text-slate-400">
+                    Explore the complete police cyber-forensics workflow—including
+                    UPI fraud relationship graphs, SHA-256 evidence records,
+                    investigation leads, timeline, AI Assistant, and reports—with
+                    zero setup. Contains <strong className="text-amber-200">fully synthetic demonstration data only</strong>;
+                    not connected to official police databases.
+                  </p>
+                </div>
 
-                <div className="relative">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  isLoading={isSubmitting}
+                  disabled={!backendReachable}
+                  onClick={() => void handleJudgeDemo()}
+                  leftIcon={<Scale className="h-4 w-4" aria-hidden="true" />}
+                  className="w-full h-11 bg-amber-500 hover:bg-amber-400 text-navy-950 border-amber-400 font-bold"
+                >
+                  Enter Judge Demo (Synthetic IO Sandbox)
+                </Button>
+              </div>
+            ) : (
+              <>
+                <form
+                  onSubmit={(e) => void handleLoginSubmit(e)}
+                  className="space-y-4"
+                  noValidate
+                >
+                  <Input
+                    label="Username"
+                    hideLabel
+                    leftIcon={<UserIcon className="h-4 w-4" />}
+                    autoComplete="username"
+                    placeholder="Username or Email"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    required
+                  />
+
                   <Input
                     label="Password"
                     hideLabel
-                    surface="ivory"
                     leftIcon={<Lock className="h-4 w-4" />}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pr-10 rounded-md shadow-sm"
+                    rightElement={
+                      <button
+                        type="button"
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        className="p-1 text-slate-400 hover:text-forensic-cyan rounded-sm transition-colors"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Eye className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    }
                     required
                   />
-                  <button
-                    type="button"
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-obsidian/55 hover:text-obsidian rounded-sm"
+
+                  <div className="flex items-center justify-between text-xs">
+                    <label className="flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="h-3.5 w-3.5 rounded border-slate-600 bg-navy-900 accent-forensic-blue"
+                      />
+                      Remember Me
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInfoMessage(
+                          "Password resets are offline-only and require verification by your Police Administrator.",
+                        )
+                      }
+                      className="font-medium text-forensic-cyan hover:underline"
+                    >
+                      Forgot Password?
+                    </button>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="lg"
+                    isLoading={isSubmitting}
+                    disabled={!backendReachable}
+                    leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
+                    className="w-full h-11 text-sm font-semibold"
                   >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
+                    Sign In
+                  </Button>
+                </form>
 
-                <div className="flex items-center justify-between text-xs pt-0.5">
-                  <label className="flex items-center gap-2 text-obsidian/80 cursor-pointer select-none font-medium">
-                    <input
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded-sm border-stone/60 accent-[#672323]"
-                    />
-                    Remember Me
-                  </label>
+                <div className="space-y-3 pt-1 text-center">
+                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <span className="h-px flex-1 bg-slate-700/70" />
+                    <span>or</span>
+                    <span className="h-px flex-1 bg-slate-700/70" />
+                  </div>
 
-                  <button
+                  <Button
                     type="button"
-                    onClick={() =>
-                      setInfoMessage(
-                        "Password resets are offline-only and require verification by your Police Administrator.",
-                      )
-                    }
-                    className="font-medium text-[#702525] hover:underline"
+                    variant="secondary"
+                    size="lg"
+                    isLoading={isSubmitting}
+                    disabled={!backendReachable}
+                    onClick={() => void handleJudgeDemo()}
+                    leftIcon={<Scale className="h-4 w-4 text-amber-400" aria-hidden="true" />}
+                    rightIcon={<ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />}
+                    className="w-full h-11 text-xs sm:text-sm font-semibold border-amber-500/40 hover:border-amber-400/80 text-amber-200 bg-navy-900/70"
                   >
-                    Forgot Password?
-                  </button>
+                    Enter Judge Demo (Synthetic IO Sandbox)
+                  </Button>
                 </div>
-
-                <Button
-                  type="submit"
-                  variant="danger"
-                  size="lg"
-                  isLoading={isSubmitting}
-                  disabled={!backendReachable}
-                  leftIcon={<LogIn className="h-4 w-4" aria-hidden="true" />}
-                  className="w-full h-11 rounded-md text-sm font-semibold tracking-wide shadow-sm bg-[#672323] hover:bg-[#531B1B] border-[#672323]"
-                >
-                  Sign In
-                </Button>
-              </form>
+              </>
             )}
 
-            <div className="space-y-3 pt-1 text-center">
-              <div className="flex items-center gap-3 text-xs text-obsidian/55">
-                <span className="h-px flex-1 bg-stone/40" />
-                <span>or</span>
-                <span className="h-px flex-1 bg-stone/40" />
-              </div>
-
-              <Button
-                type="button"
-                variant="ivory"
-                size="lg"
-                isLoading={isSubmitting}
-                disabled={!backendReachable}
-                onClick={() => void handleJudgeDemo()}
-                className="w-full h-11 rounded-md text-sm font-semibold border-champagne/80 text-obsidian hover:bg-white shadow-sm"
-              >
-                Enter Judge Demo (Synthetic IO Sandbox)
-              </Button>
-              <p className="text-[11px] text-obsidian/65 leading-snug">
-                Instant isolated Investigating Officer session with synthetic UPI fraud evidence. No Admin access or setup token required.
-              </p>
-
-              <p className="inline-flex items-center justify-center gap-1.5 text-xs text-obsidian/75 pt-1">
-                <ShieldCheck className="h-4 w-4 text-obsidian/65" aria-hidden="true" />
-                <span>Secure. Trusted. For a Safer Tomorrow.</span>
-              </p>
-            </div>
+            <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 pt-1 border-t border-slate-700/50">
+              <ShieldCheck
+                className="h-3.5 w-3.5 text-forensic-cyan"
+                aria-hidden="true"
+              />
+              <span>Secure &bull; Trusted &bull; Forensic-Grade</span>
+            </p>
           </div>
         </main>
       </div>
 
       {/* Bottom Workstation System Status Bar */}
-      <footer className="relative z-30 h-9 bg-[#121212] text-ivory border-t border-stone/20 px-6 flex items-center justify-between text-[11px] font-sans">
+      <footer className="relative z-20 h-9 bg-navy-950/90 backdrop-blur-md text-slate-300 border-t border-slate-800/80 px-6 flex items-center justify-between text-[11px] font-sans">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
               className={`h-2 w-2 rounded-full ${
-                backendReachable ? "bg-[#4BA86B]" : "bg-crimson"
+                backendReachable
+                  ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
+                  : "bg-red-500"
               }`}
             />
-            <span className="text-ivory font-medium">
+            <span className="text-slate-100 font-medium">
               {backendReachable ? "System Online" : "System Offline"}
             </span>
           </div>
 
-          <span className="text-stone/40">|</span>
+          <span className="text-slate-700">|</span>
 
-          <div className="flex items-center gap-1.5 text-ivory/90">
-            <Cpu className="h-3.5 w-3.5 text-champagne" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 text-slate-300">
+            <Cpu className="h-3.5 w-3.5 text-forensic-cyan" aria-hidden="true" />
             <span>{localAiStatusLabel}</span>
           </div>
 
-          <span className="hidden sm:inline text-stone/40">|</span>
+          <span className="hidden sm:inline text-slate-700">|</span>
 
-          <div className="hidden sm:flex items-center gap-1.5 text-stone font-mono text-[10.5px]">
-            <Database className="h-3 w-3 text-champagne" aria-hidden="true" />
+          <div className="hidden sm:flex items-center gap-1.5 text-slate-400 font-mono text-[10.5px]">
+            <Database className="h-3 w-3 text-forensic-cyan" aria-hidden="true" />
             <span>DB: {dbStatus}</span>
           </div>
         </div>
 
-        <div className="text-stone font-mono text-[11px]">
-          CyberSleuth AI v1.0.0
+        <div className="text-slate-500 font-mono text-[11px]">
+          CyberSleuth AI Workstation
         </div>
       </footer>
     </div>

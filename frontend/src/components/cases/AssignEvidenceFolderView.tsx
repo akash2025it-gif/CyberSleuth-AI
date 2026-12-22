@@ -98,15 +98,15 @@ export const AssignEvidenceFolderView: React.FC<
   };
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      {/* Header matching Panel 5 of approved mockup */}
+    <div className="max-w-6xl mx-auto space-y-6 cs-fade-in">
       <div>
-        <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
+        <p className="cs-eyebrow text-forensic-cyan">Chain-of-Custody Intake</p>
+        <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white tracking-tight mt-1">
           Assign Evidence Folder
         </h1>
-        <p className="text-sm text-obsidian/70 mt-1">
+        <p className="text-sm text-slate-400 mt-1">
           Select a folder for case{" "}
-          <span className="font-mono font-semibold text-obsidian">
+          <span className="font-mono font-semibold text-forensic-cyan">
             {crimeNumber}
           </span>{" "}
           (exactly one). Never automatically selected.
@@ -117,30 +117,27 @@ export const AssignEvidenceFolderView: React.FC<
         <AlertBanner tone="critical" title="Folder Selection" message={error} />
       )}
 
-      {/* 2-Card Layout matching Panel 5 */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left Card: Select Evidence Folder */}
-        <section className="lg:col-span-7 bg-white/90 border border-stone/40 rounded-lg p-7 shadow-[0_2px_12px_rgba(23,23,23,0.06)] flex flex-col justify-between space-y-6">
+        <section className="lg:col-span-7 cs-glass-card rounded-xl p-7 flex flex-col justify-between space-y-6">
           <div className="flex items-start gap-5">
-            <div className="h-16 w-16 rounded-md bg-ivory border border-stone/45 flex items-center justify-center text-champagne shrink-0">
+            <div className="h-16 w-16 rounded-xl bg-forensic-blue/15 border border-forensic-cyan/35 flex items-center justify-center text-forensic-cyan shrink-0">
               <Folder className="h-8 w-8" aria-hidden="true" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-base font-semibold text-obsidian">
+              <h2 className="text-base font-semibold text-white">
                 Select Evidence Folder
               </h2>
-              <p className="text-xs text-obsidian/70 leading-relaxed max-w-md">
+              <p className="text-xs text-slate-400 leading-relaxed max-w-md">
                 Use the native file dialog to choose the evidence folder.
                 Original files will remain strictly read-only and will never be
                 renamed, moved, or modified.
               </p>
               <div className="pt-1">
                 <Button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
-                  leftIcon={<FolderSearch className="h-4 w-4" aria-hidden="true" />}
+                  leftIcon={<FolderSearch className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />}
                   onClick={() => void handleChooseFolder()}
-                  className="bg-champagne/25 hover:bg-champagne/40 text-obsidian border-champagne/70"
                 >
                   Choose Folder
                 </Button>
@@ -148,12 +145,10 @@ export const AssignEvidenceFolderView: React.FC<
             </div>
           </div>
 
-          {/* Local path verification bar */}
-          <div className="pt-4 border-t border-stone/25 flex flex-wrap items-end gap-3">
+          <div className="pt-4 border-t border-slate-800 flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[240px]">
               <Input
                 label="Local Directory Path"
-                surface="ivory"
                 placeholder="e.g. D:\\Evidence\\FIR-2026-1047"
                 value={folderPath}
                 onChange={(e) => {
@@ -163,7 +158,7 @@ export const AssignEvidenceFolderView: React.FC<
               />
             </div>
             <Button
-              variant="ivory"
+              variant="secondary"
               size="lg"
               isLoading={isValidating}
               onClick={() => void runValidation(folderPath)}
@@ -173,21 +168,20 @@ export const AssignEvidenceFolderView: React.FC<
           </div>
         </section>
 
-        {/* Right Card: Selected Folder Preview */}
-        <section className="lg:col-span-5 bg-white/90 border border-stone/40 rounded-lg p-7 shadow-[0_2px_12px_rgba(23,23,23,0.06)] flex flex-col justify-between space-y-5">
+        <section className="lg:col-span-5 cs-glass-card rounded-xl p-7 flex flex-col justify-between space-y-5">
           <div className="space-y-3">
-            <h2 className="text-base font-semibold text-obsidian">
+            <h2 className="text-base font-semibold text-white">
               Selected Folder
             </h2>
 
-            <div className="p-3.5 rounded-md bg-ivory border border-stone/40 font-mono text-xs text-obsidian break-all min-h-[52px] flex items-center">
+            <div className="p-3.5 rounded-lg bg-navy-950 border border-slate-700/80 font-mono text-xs text-forensic-cyan break-all min-h-[52px] flex items-center">
               {validation?.normalized_path || folderPath || "No folder selected yet"}
             </div>
 
             {validation && (
               <div
                 className={`flex items-start gap-2 text-xs font-medium ${
-                  validation.is_valid ? "text-[#2E6B45]" : "text-crimson"
+                  validation.is_valid ? "text-emerald-400" : "text-red-400"
                 }`}
               >
                 {validation.is_valid ? (
@@ -207,12 +201,12 @@ export const AssignEvidenceFolderView: React.FC<
             )}
 
             {existingFolderPath && existingFolderPath !== folderPath && (
-              <label className="flex items-start gap-2 text-xs text-obsidian/80 cursor-pointer pt-1">
+              <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={confirmReassign}
                   onChange={(e) => setConfirmReassign(e.target.checked)}
-                  className="mt-0.5 accent-[#672323]"
+                  className="mt-0.5 accent-forensic-blue"
                 />
                 <span>
                   Confirm replacing existing evidence folder assignment.
@@ -221,17 +215,16 @@ export const AssignEvidenceFolderView: React.FC<
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-stone/25">
-            <Button variant="ivory" size="md" onClick={onCancel}>
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-800">
+            <Button variant="secondary" size="md" onClick={onCancel}>
               Cancel
             </Button>
             <Button
-              variant="danger"
+              variant="primary"
               size="md"
               isLoading={isAssigning}
               disabled={!folderPath.trim() || (validation !== null && !validation.is_valid)}
               onClick={() => void handleAssignSubmit()}
-              className="bg-[#672323] hover:bg-[#531B1B]"
             >
               Assign Folder
             </Button>

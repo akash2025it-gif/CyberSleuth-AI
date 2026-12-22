@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.ai.chat_service import ask_investigation_chat
+from app.ai.investigation_tools import execute_investigation_tool, list_tool_catalog
 from app.ai.legal_service import answer_legal_assistance_query
 from app.ai.local_llm import inspect_local_model_status, resolve_effective_model_settings
 from app.api.deps import require_permission
@@ -20,6 +21,7 @@ from app.db.session import get_db
 from app.intelligence.analysis_service import compute_case_intelligence_overview
 from app.intelligence.graph_service import build_case_relationship_graph
 from app.intelligence.guidance_service import generate_investigation_guidance
+from app.intelligence.leads_service import build_investigation_leads
 from app.intelligence.timeline_service import build_unified_evidence_timeline
 from app.intelligence.verification_service import (
     list_finding_verifications,
@@ -33,11 +35,15 @@ from app.schemas.intelligence import (
     IntelligenceOverviewResponse,
     InvestigationChatRequest,
     InvestigationChatResponse,
+    InvestigationLeadsResponse,
     LegalAssistanceRequest,
     LegalAssistanceResponse,
     InvestigationGuidanceResponse,
     LocalModelStatusResponse,
     RelationshipGraphResponse,
+    ToolCatalogItem,
+    ToolExecuteRequest,
+    ToolExecutionResponse,
 )
 
 router = APIRouter(prefix="/cases/{case_id}/intelligence", tags=["intelligence"])
@@ -198,6 +204,54 @@ def post_legal_assistance(
         language=payload.language,
         require_llm_narrative=payload.require_llm_narrative,
         settings=settings,
+    )
+
+
+@router.get("/leads", response_model=InvestigationLeadsResponse)
+def get_investigation_leads(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INTELLIGENCE_ANALYSIS)
+    ),
+    db: Session = Depends(get_db),
+) -> InvestigationLeadsResponse:
+    officer, _ = auth_ctx
+    return build_investigation_leads(db, case_id=case_id, officer=officer)
+
+
+@router.get("/tools", response_model=list[ToolCatalogItem])
+def get_investigation_tools(
+    case_id: uuid.UUID,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INVESTIGATION_CHAT)
+    ),
+    db: Session = Depends(get_db),
+) -> list[ToolCatalogItem]:
+    from app.services.case_service import _get_isolated_case
+
+    officer, _ = auth_ctx
+    _get_isolated_case(db, case_id=case_id, officer=officer)
+    return list_tool_catalog()
+
+
+@router.post("/tools/{tool_name}", response_model=ToolExecutionResponse)
+def post_execute_investigation_tool(
+    case_id: uuid.UUID,
+    tool_name: str,
+    payload: ToolExecuteRequest,
+    auth_ctx: tuple[User, UserSession] = Depends(
+        require_permission(Permission.INVESTIGATION_CHAT)
+    ),
+    db: Session = Depends(get_db),
+) -> ToolExecutionResponse:
+    officer, _ = auth_ctx
+    return execute_investigation_tool(
+        db,
+        case_id=case_id,
+        officer=officer,
+        tool_name=tool_name,
+        params=payload.params,
+        record_audit=True,
     )
 
 

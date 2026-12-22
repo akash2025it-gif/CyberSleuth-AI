@@ -101,7 +101,9 @@ def _map_cdr_row(
     *,
     rel_path: str,
 ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, list[str]]:
-    excerpt = json.dumps({k: clean_cell_text(v) for k, v in raw_dict.items()}, ensure_ascii=False)[:400]
+    def _make_excerpt() -> str:
+        return json.dumps({k: clean_cell_text(v) for k, v in raw_dict.items()}, ensure_ascii=False)[:400]
+
     calling = normalize_phone_token(clean_cell_text(fields.get("calling_number")))
     called = normalize_phone_token(clean_cell_text(fields.get("called_number")))
 
@@ -113,7 +115,7 @@ def _map_cdr_row(
                 "source_sheet_name": sheet_name,
                 "reason_code": "MISSING_PARTY_NUMBERS",
                 "reason_detail": "Row has neither a calling number nor a called number.",
-                "raw_excerpt": excerpt,
+                "raw_excerpt": _make_excerpt(),
             },
             [],
         )
@@ -136,7 +138,7 @@ def _map_cdr_row(
                 "source_sheet_name": sheet_name,
                 "reason_code": "INVALID_CALL_TIMESTAMP",
                 "reason_detail": f"Unparseable call timestamp '{call_dt_raw}'.",
-                "raw_excerpt": excerpt,
+                "raw_excerpt": _make_excerpt(),
             },
             [],
         )
@@ -151,7 +153,7 @@ def _map_cdr_row(
                 "source_sheet_name": sheet_name,
                 "reason_code": "INVALID_DURATION",
                 "reason_detail": f"Invalid call duration '{clean_cell_text(dur_raw)}'.",
-                "raw_excerpt": excerpt,
+                "raw_excerpt": _make_excerpt(),
             },
             [],
         )

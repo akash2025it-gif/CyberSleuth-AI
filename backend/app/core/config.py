@@ -78,11 +78,16 @@ class Settings(BaseSettings):
         default="",
         description="Optional pinned SHA-256 hex digest for the active GGUF file",
     )
-    local_ai_context_tokens: int = Field(default=4096, ge=512, le=32768)
-    local_ai_max_tokens: int = Field(default=512, ge=64, le=4096)
+    local_ai_context_tokens: int = Field(default=2048, ge=512, le=32768)
+    local_ai_max_tokens: int = Field(default=140, ge=64, le=4096)
     local_ai_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
     local_ai_threads: int = Field(default=4, ge=1, le=64)
     local_ai_gpu_layers: int = Field(default=0, ge=0, le=256)
+    local_ai_timeout_seconds: float = Field(default=90.0, ge=5.0, le=300.0)
+    llama_server_url: str = Field(
+        default="",
+        description="Optional loopback-only llama.cpp llama-server URL (e.g. http://127.0.0.1:8742)",
+    )
     local_ai_offline_only: bool = True
 
     # Long conversation context management (M6B)

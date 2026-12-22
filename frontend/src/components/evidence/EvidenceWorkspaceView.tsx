@@ -55,23 +55,27 @@ export const EvidenceWorkspaceView: React.FC<EvidenceWorkspaceViewProps> = ({
   const activeCase = cases.find((c) => c.id === selectedCaseId) ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 cs-fade-in">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-obsidian">
-            Evidence Inventory &amp; Processing
+          <p className="cs-eyebrow text-forensic-cyan">
+            Chain-of-Custody &bull; SHA-256 Sealed Storage
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1">
+            Evidence Repository &amp; Processing
           </h1>
-          <p className="text-xs text-obsidian/70 mt-1">
-            Read-only SHA-256 verification, investigator category confirmation, and structured CDR/IPDR/CAF/Bank parsing.
+          <p className="text-xs text-slate-400 mt-1">
+            Read-only SHA-256 verification, investigator category confirmation,
+            and structured CDR/IPDR/CAF/Bank parsing.
           </p>
         </div>
 
         {cases.length > 0 && (
-          <div className="flex items-center gap-2 bg-white border border-stone/45 rounded-md px-3 py-1.5">
-            <Briefcase className="h-4 w-4 text-obsidian/60" aria-hidden="true" />
+          <div className="flex items-center gap-2 bg-navy-800/90 border border-slate-700/80 rounded-lg px-3 py-2 shadow-panel">
+            <Briefcase className="h-4 w-4 text-forensic-cyan" aria-hidden="true" />
             <label
               htmlFor="evidence-case-select"
-              className="text-xs font-medium text-obsidian/70"
+              className="text-xs font-medium text-slate-400"
             >
               Case:
             </label>
@@ -79,10 +83,10 @@ export const EvidenceWorkspaceView: React.FC<EvidenceWorkspaceViewProps> = ({
               id="evidence-case-select"
               value={selectedCaseId}
               onChange={(e) => setSelectedCaseId(e.target.value)}
-              className="text-xs font-mono font-semibold text-obsidian bg-transparent focus:outline-none"
+              className="text-xs font-mono font-semibold text-white bg-navy-800 focus:outline-none"
             >
               {cases.map((c) => (
-                <option key={c.id} value={c.id}>
+                <option key={c.id} value={c.id} className="bg-navy-900 text-white">
                   {c.crime_number} — {c.title}
                 </option>
               ))}
@@ -94,23 +98,22 @@ export const EvidenceWorkspaceView: React.FC<EvidenceWorkspaceViewProps> = ({
       {error && <AlertBanner tone="critical" title="Error" message={error} />}
 
       {isLoading ? (
-        <div className="bg-white/90 rounded-lg border border-stone/40 p-10 text-center text-xs text-obsidian/70">
+        <div className="cs-glass-card rounded-xl p-12 text-center text-xs font-mono text-forensic-cyan">
           Loading assigned cases...
         </div>
       ) : !activeCase ? (
         <EmptyState
-          surface="ivory"
           title="No Investigation Cases Found"
           description="Create an investigation case and manually assign an evidence folder before scanning files."
           icon={<FolderSearch className="h-6 w-6" />}
           action={
-            <Button variant="danger" size="sm" onClick={onOpenCases}>
+            <Button variant="primary" size="sm" onClick={onOpenCases}>
               Open Case Management
             </Button>
           }
         />
       ) : (
-        <section className="bg-white/90 rounded-lg border border-stone/40 shadow-panel p-5">
+        <section className="cs-glass-card rounded-xl p-5 sm:p-6">
           <CaseEvidenceWorkspace
             token={token}
             caseId={activeCase.id}

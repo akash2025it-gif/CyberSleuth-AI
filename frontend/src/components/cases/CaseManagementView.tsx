@@ -161,7 +161,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
         <button
           type="button"
           onClick={() => onSelectCase(row.id)}
-          className="font-semibold text-obsidian hover:text-crimson underline-offset-2 hover:underline text-left"
+          className="font-semibold text-forensic-cyan hover:text-white underline-offset-2 hover:underline text-left"
         >
           {row.crime_number}
         </button>
@@ -211,21 +211,21 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
             onClick={() =>
               setOpenMenuCaseId((prev) => (prev === row.id ? null : row.id))
             }
-            className="p-1.5 rounded-sm border border-stone/40 bg-white hover:bg-ivory text-obsidian"
+            className="p-1.5 rounded-md border border-slate-700 bg-navy-900 hover:bg-navy-700 text-slate-200"
           >
             <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           {openMenuCaseId === row.id && (
-            <div className="absolute right-0 top-9 z-30 w-44 bg-white border border-stone/50 rounded-md shadow-elevated py-1 text-left">
+            <div className="absolute right-0 top-9 z-30 w-48 bg-navy-800 border border-slate-700 rounded-md shadow-elevated py-1 text-left">
               <button
                 type="button"
                 onClick={() => {
                   setOpenMenuCaseId(null);
                   onSelectCase(row.id);
                 }}
-                className="w-full px-3 py-1.5 text-xs text-obsidian hover:bg-ivory flex items-center gap-2"
+                className="w-full px-3 py-2 text-xs text-slate-200 hover:bg-forensic-blue/20 flex items-center gap-2"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-crimson" />
+                <FolderOpen className="h-3.5 w-3.5 text-forensic-cyan" />
                 View Case &amp; Timeline
               </button>
               <button
@@ -234,9 +234,9 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                   setOpenMenuCaseId(null);
                   onAssignFolder(row.id);
                 }}
-                className="w-full px-3 py-1.5 text-xs text-obsidian hover:bg-ivory flex items-center gap-2"
+                className="w-full px-3 py-2 text-xs text-slate-200 hover:bg-forensic-blue/20 flex items-center gap-2"
               >
-                <FolderInput className="h-3.5 w-3.5 text-crimson" />
+                <FolderInput className="h-3.5 w-3.5 text-forensic-cyan" />
                 Assign Evidence Folder
               </button>
             </div>
@@ -247,14 +247,14 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5">
-      {/* Header + Search + Status Filter matching Panel 3 of mockup */}
+    <div className="max-w-7xl mx-auto space-y-5 cs-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian tracking-tight">
+          <p className="cs-eyebrow text-forensic-cyan">Case Registry &bull; Isolated Dossiers</p>
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white tracking-tight mt-1">
             Case Management
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Manage and track all investigation cases ({total} assigned)
           </p>
         </div>
@@ -262,7 +262,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative w-64">
             <Search
-              className="h-4 w-4 text-obsidian/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -274,7 +274,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 setPage(1);
                 setSearchQuery(e.target.value);
               }}
-              className="w-full h-10 pl-9 pr-3 text-sm bg-white/90 text-obsidian border border-stone/45 rounded-md placeholder:text-obsidian/45 focus:border-obsidian"
+              className="w-full h-10 pl-9 pr-3 text-sm bg-navy-900 text-white border border-slate-700/80 rounded-md placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
             />
           </div>
 
@@ -285,7 +285,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               setPage(1);
               setStatusFilter(e.target.value);
             }}
-            className="h-10 px-3 text-sm bg-white/90 text-obsidian border border-stone/45 rounded-md focus:border-obsidian"
+            className="h-10 px-3 text-sm bg-navy-900 text-slate-100 border border-slate-700/80 rounded-md focus:border-forensic-cyan focus:outline-none"
           >
             <option value="all">All Status</option>
             <option value="open">Open</option>
@@ -297,7 +297,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
 
           {onOpenSampleCase && (
             <Button
-              variant="ivory"
+              variant="secondary"
               size="md"
               isLoading={isLoadingSampleCase}
               onClick={onOpenSampleCase}
@@ -313,7 +313,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
       )}
 
       {/* Case Table Card */}
-      <section className="bg-white/90 border border-stone/40 rounded-lg shadow-[0_2px_12px_rgba(23,23,23,0.06)] p-5 space-y-4">
+      <section className="cs-glass-card rounded-xl p-5 space-y-4">
         <DataTable
           caption="Assigned investigation cases directory"
           columns={columns}
@@ -322,7 +322,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
           isLoading={isLoading && items.length === 0}
           emptyState={
             <EmptyState
-              surface="ivory"
               icon={<FolderOpen className="h-5 w-5" aria-hidden="true" />}
               title="No Investigation Cases Found"
               description={
@@ -332,11 +331,10 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               }
               action={
                 <Button
-                  variant="danger"
+                  variant="primary"
                   size="md"
                   leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
                   onClick={() => setShowCreateModal(true)}
-                  className="bg-[#672323] hover:bg-[#531B1B] rounded-md"
                 >
                   New Case
                 </Button>
@@ -345,14 +343,13 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
           }
         />
 
-        {/* Bottom Action & Pagination Strip matching Panel 3 */}
+        {/* Bottom Action & Pagination Strip */}
         <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
           <Button
-            variant="danger"
+            variant="primary"
             size="md"
             leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}
             onClick={() => setShowCreateModal(true)}
-            className="bg-[#672323] hover:bg-[#531B1B] rounded-md"
           >
             New Case
           </Button>
@@ -363,11 +360,11 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Previous page"
-              className="h-8 w-8 inline-flex items-center justify-center rounded-sm border border-stone/40 bg-white text-obsidian disabled:opacity-40"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-700 bg-navy-900 text-slate-200 disabled:opacity-40 hover:border-forensic-cyan"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-3 py-1 rounded-sm bg-ivory border border-stone/40 text-obsidian font-semibold">
+            <span className="px-3 py-1 rounded-md bg-navy-950 border border-slate-700 text-forensic-cyan font-semibold">
               {page} / {totalPages}
             </span>
             <button
@@ -375,7 +372,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Next page"
-              className="h-8 w-8 inline-flex items-center justify-center rounded-sm border border-stone/40 bg-white text-obsidian disabled:opacity-40"
+              className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-slate-700 bg-navy-900 text-slate-200 disabled:opacity-40 hover:border-forensic-cyan"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -389,18 +386,18 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-case-modal-title"
-          className="fixed inset-0 z-50 bg-obsidian/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-xl bg-ivory text-obsidian border border-stone/60 rounded-lg shadow-elevated overflow-hidden">
-            <header className="px-6 py-4 bg-obsidian text-ivory flex items-center justify-between">
+          <div className="w-full max-w-xl bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden">
+            <header className="px-6 py-4 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
               <div>
                 <h2
                   id="create-case-modal-title"
-                  className="text-base font-bold text-ivory"
+                  className="text-base font-bold text-white"
                 >
                   Register New Investigation Case
                 </h2>
-                <p className="text-xs text-stone">
+                <p className="text-xs text-slate-400">
                   Evidence folder is assigned manually in the next step (never auto-selected).
                 </p>
               </div>
@@ -408,7 +405,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setShowCreateModal(false)}
-                className="p-1 text-stone hover:text-ivory"
+                className="p-1 text-slate-400 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -426,7 +423,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="Crime / FIR Number"
-                  surface="ivory"
                   placeholder="e.g. FIR-2026-1047"
                   value={crimeNumber}
                   onChange={(e) => setCrimeNumber(e.target.value)}
@@ -434,7 +430,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 />
                 <Input
                   label="Incident Date"
-                  surface="ivory"
                   type="date"
                   value={incidentDate}
                   onChange={(e) => setIncidentDate(e.target.value)}
@@ -445,7 +440,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
                   label="Police Station"
-                  surface="ivory"
                   placeholder="e.g. Central Cyber PS"
                   value={policeStation}
                   onChange={(e) => setPoliceStation(e.target.value)}
@@ -453,7 +447,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                 />
                 <Input
                   label="District"
-                  surface="ivory"
                   placeholder="e.g. Chennai"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
@@ -463,7 +456,6 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
 
               <Input
                 label="Case Title / Offence Category"
-                surface="ivory"
                 placeholder="e.g. Online Financial Fraud & Mule Account Investigation"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -473,7 +465,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="case-description"
-                  className="text-xs font-medium tracking-wide uppercase text-obsidian/80"
+                  className="text-xs font-medium tracking-wide uppercase text-slate-300"
                 >
                   Case Description
                 </label>
@@ -483,7 +475,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                   placeholder="Summarize initial complaint details and investigation scope..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="p-3 rounded-sm text-sm bg-white/85 text-obsidian border border-stone/50 placeholder:text-obsidian/45 focus:border-obsidian"
+                  className="p-3 rounded-sm text-sm bg-navy-900 text-white border border-slate-700/80 placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                   required
                 />
               </div>
@@ -491,16 +483,15 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               <div className="flex items-center justify-end gap-3 pt-2">
                 <Button
                   type="button"
-                  variant="ivory"
+                  variant="secondary"
                   onClick={() => setShowCreateModal(false)}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="submit"
-                  variant="danger"
+                  variant="primary"
                   isLoading={isCreating}
-                  className="bg-[#672323] hover:bg-[#531B1B]"
                 >
                   Create Case
                 </Button>

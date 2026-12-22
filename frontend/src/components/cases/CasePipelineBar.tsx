@@ -14,6 +14,7 @@ import { cn } from "../../lib/cn";
 export type PipelineStageKey =
   | "case-detail"
   | "evidence"
+  | "leads"
   | "analysis"
   | "graph"
   | "timeline"
@@ -52,11 +53,11 @@ export const CasePipelineBar: React.FC<CasePipelineBarProps> = ({
     <div
       role="navigation"
       aria-label="Investigation Workflow Pipeline"
-      className="mb-4 rounded-md bg-paper/95 border border-stone/35 shadow-card px-2 py-2 overflow-x-auto"
+      className="mb-5 rounded-xl bg-navy-900/90 border border-slate-700/60 shadow-card px-2.5 py-2 backdrop-blur-md"
     >
-      <div className="flex items-center gap-1 min-w-max">
+      <div className="flex flex-wrap items-center gap-1.5">
         {crimeNumber && (
-          <span className="px-2.5 py-1 mr-1 border-r border-stone/30 text-[11px] font-mono font-semibold text-obsidian tracking-wide">
+          <span className="px-2.5 py-1 mr-1 border-r border-slate-700/70 text-[11px] font-mono font-semibold text-forensic-cyan tracking-wide">
             {crimeNumber}
           </span>
         )}
@@ -69,16 +70,16 @@ export const CasePipelineBar: React.FC<CasePipelineBarProps> = ({
               onClick={() => onSelectStage(stage.key)}
               aria-current={active ? "step" : undefined}
               className={cn(
-                "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-[11px] font-medium transition-colors border whitespace-nowrap",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[11.5px] font-medium transition-all border whitespace-nowrap",
                 active
-                  ? "bg-burgundy text-ivory border-burgundy shadow-sm"
-                  : "bg-transparent text-obsidian/75 border-transparent hover:bg-ivory hover:text-obsidian hover:border-stone/30",
+                  ? "bg-forensic-blue text-white border-forensic-blue-bright/70 shadow-glow"
+                  : "bg-transparent text-slate-400 border-transparent hover:bg-navy-800 hover:text-slate-100 hover:border-slate-700/60",
               )}
             >
               <span
                 className={cn(
                   "font-mono text-[10px]",
-                  active ? "text-champagne" : "text-obsidian/45",
+                  active ? "text-cyan-200" : "text-slate-500",
                 )}
               >
                 {stage.step}

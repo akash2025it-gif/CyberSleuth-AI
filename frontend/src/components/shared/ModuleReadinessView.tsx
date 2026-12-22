@@ -26,10 +26,10 @@ export const ModuleReadinessView: React.FC<ModuleReadinessViewProps> = ({
           <Badge tone="ivory" mono>
             SCHEDULED IN {milestone.toUpperCase()}
           </Badge>
-          <h1 className="mt-2 text-3xl font-sans font-bold text-obsidian">
+          <h1 className="mt-2 text-2xl sm:text-3xl font-sans font-bold text-white">
             {title}
           </h1>
-          <p className="mt-1 text-sm text-obsidian/70 leading-relaxed">
+          <p className="mt-1 text-sm text-slate-400 leading-relaxed">
             {description}
           </p>
         </div>
@@ -48,7 +48,7 @@ export const ModuleReadinessView: React.FC<ModuleReadinessViewProps> = ({
         title="Planned Verified Capabilities"
         subtitle="CyberSleuth AI strictly avoids placeholder data or simulated results prior to backend implementation."
       >
-        <ul className="space-y-3 text-xs text-obsidian/80">
+        <ul className="space-y-3 text-xs text-slate-300">
           {capabilities.map((item) => (
             <li key={item} className="flex items-start gap-2.5">
               <Layers

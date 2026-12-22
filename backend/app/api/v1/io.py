@@ -12,7 +12,15 @@ from app.core.config import Settings, get_settings
 from app.core.rbac import Permission
 from app.db.session import check_database_connection, get_db
 from app.models.case import Case, CaseActivity, CaseStatus
+from app.models.case_memory import CaseIndicator, InvestigationFindingVerification
 from app.models.evidence import EvidenceFile, EvidenceProcessingStatus
+from app.models.evidence_records import (
+    BankTransaction,
+    CAFRecord,
+    CDRRecord,
+    IPDRRecord,
+)
+from app.models.reports import GeneratedDocument
 from app.models.user import User, UserSession
 from app.schemas.dashboard import (
     ActivityBrief,
@@ -118,12 +126,98 @@ def get_io_command_centre(
         else "not_installed"
     )
 
+    total_evidence_items_count = int(
+        db.execute(
+            select(func.count(EvidenceFile.id)).where(
+                EvidenceFile.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+
+    resolved_cases_count = int(
+        db.execute(
+            select(func.count(Case.id)).where(
+                Case.assigned_officer_id == user.id,
+                Case.status == CaseStatus.CLOSED.value,
+            )
+        ).scalar_one()
+        or 0
+    )
+
+    recent_reports_count = int(
+        db.execute(
+            select(func.count(GeneratedDocument.id)).where(
+                GeneratedDocument.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+
+    indicators_count = int(
+        db.execute(
+            select(func.count(CaseIndicator.id)).where(
+                CaseIndicator.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+    cdr_count = int(
+        db.execute(
+            select(func.count(CDRRecord.id)).where(
+                CDRRecord.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+    ipdr_count = int(
+        db.execute(
+            select(func.count(IPDRRecord.id)).where(
+                IPDRRecord.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+    caf_count = int(
+        db.execute(
+            select(func.count(CAFRecord.id)).where(
+                CAFRecord.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+    bank_count = int(
+        db.execute(
+            select(func.count(BankTransaction.id)).where(
+                BankTransaction.case_id.in_(officer_case_ids),
+            )
+        ).scalar_one()
+        or 0
+    )
+    entities_identified_count = (
+        indicators_count + cdr_count + ipdr_count + caf_count + bank_count
+    )
+
+    pending_verifications_count = int(
+        db.execute(
+            select(func.count(InvestigationFindingVerification.id)).where(
+                InvestigationFindingVerification.case_id.in_(officer_case_ids),
+                InvestigationFindingVerification.status == "pending",
+            )
+        ).scalar_one()
+        or 0
+    )
+
     return IOCommandCentreResponse(
         active_investigations_count=active_cases,
         total_cases_count=total_cases,
         pending_evidence_reviews_count=pending_count,
         processing_warnings_count=warnings_count,
-        recent_reports_count=0,
+        recent_reports_count=recent_reports_count,
+        total_evidence_items_count=total_evidence_items_count,
+        resolved_cases_count=resolved_cases_count,
+        entities_identified_count=entities_identified_count,
+        pending_verifications_count=pending_verifications_count,
         recent_cases=[
             CaseBrief(
                 id=c.id,

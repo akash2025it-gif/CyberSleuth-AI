@@ -1,6 +1,8 @@
 param(
     [string]$BackendPort = "8741",
     [string]$FrontendPort = "4173",
+    [string]$LlamaPort = "8742",
+    [string]$ModelFilename = "qwen2.5-3b-instruct-q4_k_m.gguf",
     [string]$DatabaseUrl = ""
 )
 
@@ -38,7 +40,67 @@ $env:CASE_WORKSPACES_ROOT = $CasesRoot
 $env:REPORTS_OUTPUT_ROOT = $ReportsRoot
 $env:AUDIT_EXPORT_ROOT = $AuditRoot
 $env:LOCAL_MODELS_DIR = $ModelsRoot
+$env:ACTIVE_MODEL_FILENAME = $ModelFilename
+$env:ACTIVE_MODEL_LICENSE = "Qwen Research License"
+$env:LOCAL_AI_OFFLINE_ONLY = "true"
 $env:WEB_CONCURRENCY = "1"
+
+$LlamaExe = Join-Path $RepoRoot "storage\local_llm_runtime\bin\llama-server.exe"
+$ModelFilePath = Join-Path $ModelsRoot $ModelFilename
+$LlamaUrl = "http://127.0.0.1:$LlamaPort"
+$LlamaProc = $null
+$StartedLlama = $false
+
+function Test-LlamaHealth {
+    param([string]$BaseUrl)
+    try {
+        $resp = Invoke-WebRequest -Uri "$BaseUrl/health" -UseBasicParsing -TimeoutSec 2
+        return ($resp.StatusCode -eq 200)
+    } catch {
+        return $false
+    }
+}
+
+if (Test-LlamaHealth -BaseUrl $LlamaUrl) {
+    Write-Host "[0/3] Reusing existing loopback llama-server at $LlamaUrl (no duplicate launched)."
+    $env:LLAMA_SERVER_URL = $LlamaUrl
+} elseif ((Test-Path $LlamaExe) -and (Test-Path $ModelFilePath)) {
+    Write-Host "[0/3] Starting loopback-only llama-server ($ModelFilename) at $LlamaUrl..."
+    try {
+        $LlamaProc = Start-Process -FilePath $LlamaExe `
+            -ArgumentList "-m", "`"$ModelFilePath`"", "--host", "127.0.0.1", "--port", $LlamaPort, "-c", "2048", "-t", "4", "-ngl", "0", "-np", "1" `
+            -WorkingDirectory $RepoRoot `
+            -PassThru -NoNewWindow
+        $LlamaReady = $false
+        for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            if ($LlamaProc.HasExited) { break }
+            if (Test-LlamaHealth -BaseUrl $LlamaUrl) {
+                $LlamaReady = $true
+                break
+            }
+        }
+        if ($LlamaReady) {
+            Write-Host "      Loopback llama-server ready (PID=$($LlamaProc.Id))."
+            $env:LLAMA_SERVER_URL = $LlamaUrl
+            $StartedLlama = $true
+        } else {
+            Write-Warning "llama-server did not become healthy within 30s; continuing in Deterministic Retrieval Only mode."
+            if ($LlamaProc -and -not $LlamaProc.HasExited) {
+                Stop-Process -Id $LlamaProc.Id -Force -ErrorAction SilentlyContinue
+            }
+            $LlamaProc = $null
+            $env:LLAMA_SERVER_URL = ""
+        }
+    } catch {
+        Write-Warning "Failed to start llama-server ($($_.Exception.Message)); continuing in Deterministic Retrieval Only mode."
+        $LlamaProc = $null
+        $env:LLAMA_SERVER_URL = ""
+    }
+} else {
+    Write-Host "[0/3] Local GGUF runtime or weights not found; continuing in Deterministic Retrieval Only mode."
+    $env:LLAMA_SERVER_URL = ""
+}
 
 $PythonExe = Join-Path $RepoRoot "backend\.venv\Scripts\python.exe"
 if (-not (Test-Path $PythonExe)) {
@@ -94,5 +156,8 @@ try {
     }
     if ($BackendProc -and -not $BackendProc.HasExited) {
         Stop-Process -Id $BackendProc.Id -Force -ErrorAction SilentlyContinue
+    }
+    if ($StartedLlama -and $LlamaProc -and -not $LlamaProc.HasExited) {
+        Stop-Process -Id $LlamaProc.Id -Force -ErrorAction SilentlyContinue
     }
 }

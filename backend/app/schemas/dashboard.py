@@ -64,6 +64,10 @@ class IOCommandCentreResponse(BaseModel):
     pending_evidence_reviews_count: int
     processing_warnings_count: int
     recent_reports_count: int
+    total_evidence_items_count: int = 0
+    resolved_cases_count: int = 0
+    entities_identified_count: int = 0
+    pending_verifications_count: int = 0
     recent_cases: list[CaseBrief]
     pending_evidence_items: list[PendingEvidenceItem]
     recent_activities: list[ActivityBrief]

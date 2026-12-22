@@ -206,8 +206,8 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
       header: "Document",
       render: (r) => (
         <div>
-          <p className="font-semibold text-obsidian">{r.title}</p>
-          <p className="text-[11px] font-mono text-obsidian/65">{r.relative_output_path}</p>
+          <p className="font-semibold text-white">{r.title}</p>
+          <p className="text-[11px] font-mono text-slate-400">{r.relative_output_path}</p>
         </div>
       ),
     },
@@ -235,9 +235,9 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
       render: (r) => (
         <Button
           type="button"
-          variant="ivory"
+          variant="secondary"
           size="sm"
-          leftIcon={<Download className="h-3.5 w-3.5" aria-hidden="true" />}
+          leftIcon={<Download className="h-3.5 w-3.5 text-forensic-cyan" aria-hidden="true" />}
           onClick={() => void handleDownload(r)}
         >
           Download
@@ -247,18 +247,21 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
   ];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-7xl mx-auto space-y-6 cs-fade-in">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian">
+          <p className="cs-eyebrow text-forensic-cyan">
+            Court-Ready Dossiers &bull; SHA-256 Immutable Outputs
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white mt-1">
             Investigation Reports &amp; Draft Generation
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
+          <p className="text-xs text-slate-400 mt-1">
             Generate immutable versioned PDF, DOCX, and plain-text email drafts grounded in case evidence citations and SHA-256 manifests.
           </p>
         </div>
         <Button
-          variant="ivory"
+          variant="secondary"
           size="sm"
           isLoading={loading}
           leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -270,7 +273,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
 
       {error && <AlertBanner tone="critical" title="Report Generation Error" message={error} />}
       {statusMessage && (
-        <AlertBanner tone="warning" title="Immutable Document Saved" message={statusMessage} />
+        <AlertBanner tone="success" title="Immutable Document Saved" message={statusMessage} />
       )}
 
       {cases.length === 0 && !loading ? (
@@ -288,13 +291,13 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
       ) : (
         <>
           <Panel
-            surface="ivory"
+            surface="graphite"
             title="Draft Configuration & Mandatory Field Check"
             subtitle="Outputs are saved separately from read-only evidence folders; plain-text email drafts are never auto-sent."
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-200">
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Investigation Case</label>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">Investigation Case</label>
                 <select
                   aria-label="Investigation Case"
                   value={selectedCaseId}
@@ -302,32 +305,32 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                     setSelectedCaseId(e.target.value);
                     setPreview(null);
                   }}
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white focus:border-forensic-cyan focus:outline-none"
                 >
                   {cases.map((c) => (
-                    <option key={c.id} value={c.id}>
+                    <option key={c.id} value={c.id} className="bg-navy-900 text-white">
                       {c.crime_number} — {c.title}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Document Type</label>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">Document Type</label>
                 <select
                   aria-label="Document Type"
                   value={documentType}
                   onChange={(e) => handleDocTypeChange(e.target.value as DocumentType)}
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white focus:border-forensic-cyan focus:outline-none"
                 >
                   {DOC_TYPE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
+                    <option key={opt.value} value={opt.value} className="bg-navy-900 text-white">
                       {opt.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">Output Format</label>
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">Output Format</label>
                 <select
                   aria-label="Output Format"
                   value={documentType === "email_draft" ? "txt" : outputFormat}
@@ -336,7 +339,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                     setOutputFormat(e.target.value as OutputFormat);
                     setPreview(null);
                   }}
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white focus:border-forensic-cyan focus:outline-none disabled:opacity-60"
                 >
                   {documentType === "email_draft" ? (
                     <option value="txt">Plain Text (.txt draft only)</option>
@@ -350,7 +353,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                   Officer Rank / Designation *
                 </label>
                 <input
@@ -358,11 +361,11 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   value={officerDesignation}
                   onChange={(e) => setOfficerDesignation(e.target.value)}
                   placeholder="e.g. Inspector of Police, Cyber Crime Wing"
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                   Custom Document Title (Optional)
                 </label>
                 <input
@@ -370,11 +373,11 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Auto-generated from crime number if blank"
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                   Subject Identifiers (Comma-separated)
                 </label>
                 <input
@@ -382,14 +385,14 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   value={subjectIdentifiers}
                   onChange={(e) => setSubjectIdentifiers(e.target.value)}
                   placeholder="e.g. 9876543210, IMEI 352099001761481"
-                  className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>
 
               {(documentType === "request_letter" || documentType === "email_draft") && (
                 <>
                   <div>
-                    <label className="block text-[11px] font-semibold mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                       Recipient Name / Nodal Officer *
                     </label>
                     <input
@@ -397,11 +400,11 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       placeholder="e.g. Nodal Officer (Law Enforcement)"
-                      className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                      className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                       Recipient Organization *
                     </label>
                     <input
@@ -409,12 +412,12 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                       value={recipientOrganization}
                       onChange={(e) => setRecipientOrganization(e.target.value)}
                       placeholder="e.g. Bharti Airtel Ltd / State Bank"
-                      className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                      className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                     />
                   </div>
                   {documentType === "email_draft" ? (
                     <div>
-                      <label className="block text-[11px] font-semibold mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                         Recipient Email (Manual Send Only) *
                       </label>
                       <input
@@ -422,12 +425,12 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                         value={recipientEmail}
                         onChange={(e) => setRecipientEmail(e.target.value)}
                         placeholder="e.g. nodal@telecom.example.invalid"
-                        className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                        className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                       />
                     </div>
                   ) : (
                     <div>
-                      <label className="block text-[11px] font-semibold mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                         Recipient Designation
                       </label>
                       <input
@@ -435,12 +438,12 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                         value={recipientDesignation}
                         onChange={(e) => setRecipientDesignation(e.target.value)}
                         placeholder="e.g. Chief Compliance Officer"
-                        className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                        className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                       />
                     </div>
                   )}
                   <div className="md:col-span-3">
-                    <label className="block text-[11px] font-semibold mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                       Specific Records / Identifiers Requested *
                     </label>
                     <input
@@ -448,14 +451,14 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                       value={requestedRecords}
                       onChange={(e) => setRequestedRecords(e.target.value)}
                       placeholder="e.g. Certified CDR, CAF, and IPDR logs for MSISDN 9876543210 (01-Aug-2026 to 10-Aug-2026) under BNSS s. 94"
-                      className="w-full h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+                      className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                     />
                   </div>
                 </>
               )}
 
               <div className="md:col-span-3">
-                <label className="block text-[11px] font-semibold mb-1">
+                <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
                   Investigator Notes (Optional)
                 </label>
                 <textarea
@@ -463,7 +466,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   value={investigatorNotes}
                   onChange={(e) => setInvestigatorNotes(e.target.value)}
                   placeholder="Optional officer summary or verification instructions"
-                  className="w-full p-2.5 bg-white border border-stone/45 rounded-sm"
+                  className="w-full p-2.5 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>
             </div>
@@ -471,7 +474,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <Button
                 type="button"
-                variant="ivory"
+                variant="primary"
                 size="sm"
                 isLoading={isPreviewing}
                 leftIcon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -484,7 +487,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
 
           {preview && (
             <Panel
-              surface="ivory"
+              surface="graphite"
               title={`Preview — ${preview.suggested_title} (Next Version: v${preview.next_version_number})`}
               subtitle={`Output format: ${preview.output_format.toUpperCase()} · ${preview.citations.length} citation(s) · ${preview.source_evidence_hashes.length} source hash(es)`}
             >
@@ -498,9 +501,9 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                 )}
 
                 {preview.missing_fields.length > 0 && (
-                  <div className="p-3 rounded-sm bg-[#2A1515]/10 border border-crimson text-crimson space-y-1.5">
+                  <div className="p-3.5 rounded-lg bg-red-950/40 border border-red-500/50 text-red-200 space-y-1.5">
                     <div className="flex items-center gap-2 font-semibold">
-                      <AlertTriangle className="h-4 w-4 shrink-0" />
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
                       <span>Missing Fields Detected Before Generation</span>
                     </div>
                     <ul className="list-disc pl-5 space-y-0.5">
@@ -511,11 +514,12 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                       ))}
                     </ul>
                     {!preview.ready_to_generate && (
-                      <label className="inline-flex items-center gap-2 pt-1 font-medium cursor-pointer text-obsidian">
+                      <label className="inline-flex items-center gap-2 pt-1 font-medium cursor-pointer text-white">
                         <input
                           type="checkbox"
                           checked={ackMissing}
                           onChange={(e) => setAckMissing(e.target.checked)}
+                          className="accent-forensic-blue"
                         />
                         Acknowledge missing required fields and generate draft with explicit [MISSING] markers
                       </label>
@@ -523,28 +527,28 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   </div>
                 )}
 
-                <pre className="p-3.5 rounded-sm bg-white border border-stone/40 max-h-72 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-obsidian">
+                <pre className="p-4 rounded-lg bg-navy-950 border border-slate-700/70 max-h-72 overflow-y-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-slate-200">
                   {preview.preview_text}
                 </pre>
 
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-[11px] text-obsidian/70">
+                  <div className="flex items-center gap-2 text-[11px] text-slate-400">
                     {documentType === "email_draft" ? (
-                      <Mail className="h-4 w-4 text-champagne" />
+                      <Mail className="h-4 w-4 text-amber-400" />
                     ) : (
-                      <FileText className="h-4 w-4 text-crimson" />
+                      <FileText className="h-4 w-4 text-forensic-cyan" />
                     )}
                     <span>{preview.mandatory_disclaimer}</span>
                   </div>
                   <Button
                     type="button"
-                    variant="danger"
+                    variant="primary"
                     size="sm"
-                    className="bg-[#672323] hover:bg-[#531B1B]"
                     isLoading={isGenerating}
                     disabled={!preview.ready_to_generate && !ackMissing}
                     leftIcon={<FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />}
                     onClick={() => void handleGenerateConfirmed()}
+                    className="bg-emerald-600 hover:bg-emerald-500 border-emerald-500"
                   >
                     Confirm &amp; Generate v{preview.next_version_number} ({preview.output_format.toUpperCase()})
                   </Button>
@@ -554,7 +558,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
           )}
 
           <Panel
-            surface="ivory"
+            surface="graphite"
             title="Generated Document Versions (Immutable)"
             subtitle="Every confirmed generation creates a new SHA-256 hashed version without overwriting prior files."
           >

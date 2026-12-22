@@ -82,6 +82,10 @@ export interface IOCommandCentreData {
   pending_evidence_reviews_count: number;
   processing_warnings_count: number;
   recent_reports_count: number;
+  total_evidence_items_count?: number;
+  resolved_cases_count?: number;
+  entities_identified_count?: number;
+  pending_verifications_count?: number;
   recent_cases: CaseBrief[];
   pending_evidence_items: PendingEvidenceItem[];
   recent_activities: ActivityBrief[];

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -100,7 +100,7 @@ def _bulk_insert_parsed_chunk(
         }
         for item in rows
     ]
-    db.bulk_insert_mappings(target_model, mappings)
+    db.execute(insert(target_model.__table__), mappings)
 
 
 def _bulk_insert_rejected_chunk(

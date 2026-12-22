@@ -18,9 +18,6 @@ export interface DataTableProps<T> {
   emptyState?: React.ReactNode;
 }
 
-/**
- * Evidence-grade Warm Ivory table surface for high-legibility forensic inspection.
- */
 export function DataTable<T>({
   caption,
   columns,
@@ -34,7 +31,7 @@ export function DataTable<T>({
       <div
         role="status"
         aria-live="polite"
-        className="bg-ivory text-obsidian border border-stone/50 rounded-sm p-6 text-xs font-mono tracking-wide"
+        className="bg-navy-800/90 text-slate-300 border border-slate-700/60 rounded-md p-6 text-xs font-mono tracking-wide"
       >
         Loading records from local database...
       </div>
@@ -46,17 +43,17 @@ export function DataTable<T>({
   }
 
   return (
-    <div className="bg-ivory text-obsidian border border-stone/60 rounded-sm overflow-x-auto">
+    <div className="bg-navy-800/90 text-slate-100 border border-slate-700/60 rounded-md overflow-x-auto shadow-panel">
       <table className="w-full border-collapse text-left text-xs">
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-obsidian/20 bg-obsidian/[0.04]">
+          <tr className="border-b border-slate-700/70 bg-navy-900/70">
             {columns.map((col) => (
               <th
                 key={col.key}
                 scope="col"
                 className={cn(
-                  "px-3.5 py-2.5 font-semibold uppercase tracking-wider text-[11px] text-obsidian/80",
+                  "px-4 py-3 font-semibold uppercase tracking-wider text-[11px] text-slate-400",
                   col.align === "right" && "text-right",
                 )}
               >
@@ -65,17 +62,17 @@ export function DataTable<T>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-obsidian/10">
+        <tbody className="divide-y divide-slate-800/90">
           {rows.map((row) => (
             <tr
               key={getRowKey(row)}
-              className="hover:bg-champagne/15 transition-colors duration-100"
+              className="hover:bg-forensic-blue/10 transition-colors duration-100"
             >
               {columns.map((col) => (
                 <td
                   key={col.key}
                   className={cn(
-                    "px-3.5 py-2.5 align-top text-obsidian",
+                    "px-4 py-3 align-top text-slate-200",
                     col.mono && "font-mono text-[11.5px]",
                     col.align === "right" && "text-right",
                   )}

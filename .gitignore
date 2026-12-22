@@ -55,6 +55,8 @@ models/cache/
 # Case Evidence, Outputs & Sensitive Logs (Never commit real or runtime data)
 evidence_sandbox/
 generated_reports/
+storage/
+backend/storage/
 logs/
 *.log
 *.db

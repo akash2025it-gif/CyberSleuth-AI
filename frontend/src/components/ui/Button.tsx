@@ -11,19 +11,20 @@ export interface ButtonProps
   size?: ButtonSize;
   isLoading?: boolean;
   leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-champagne text-obsidian font-semibold hover:bg-champagne/90 border border-champagne",
+    "bg-forensic-blue text-white font-semibold hover:bg-forensic-blue-bright border border-forensic-blue-bright/70 shadow-glow",
   secondary:
-    "bg-graphite text-ivory border border-stone/35 hover:border-champagne/70 hover:bg-graphite/80",
+    "bg-navy-700/90 text-slate-100 border border-slate-600/70 hover:border-forensic-cyan/70 hover:bg-navy-600",
   ivory:
-    "bg-white/90 text-obsidian font-medium border border-stone/45 hover:border-obsidian/50 hover:bg-white",
+    "bg-navy-700/80 text-slate-100 font-medium border border-slate-600/70 hover:border-forensic-cyan/60 hover:bg-navy-600/90",
   ghost:
-    "bg-transparent text-stone border border-transparent hover:text-ivory hover:bg-graphite/70",
+    "bg-transparent text-slate-300 border border-transparent hover:text-white hover:bg-navy-700/60",
   danger:
-    "bg-crimson text-ivory font-medium border border-crimson hover:bg-crimson/90",
+    "bg-forensic-crimson text-white font-medium border border-red-500/80 hover:bg-red-600",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -37,6 +38,7 @@ export const Button: React.FC<ButtonProps> = ({
   size = "md",
   isLoading = false,
   leftIcon,
+  rightIcon,
   disabled,
   className,
   children,
@@ -49,7 +51,7 @@ export const Button: React.FC<ButtonProps> = ({
       disabled={disabled || isLoading}
       aria-busy={isLoading || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-sm transition-colors duration-150",
+        "inline-flex items-center justify-center rounded-sm transition-all duration-150",
         "disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
@@ -63,6 +65,7 @@ export const Button: React.FC<ButtonProps> = ({
         leftIcon
       )}
       <span>{children}</span>
+      {!isLoading && rightIcon}
     </button>
   );
 };

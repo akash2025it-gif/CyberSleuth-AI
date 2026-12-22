@@ -12,6 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.context_compaction_service import build_rolling_conversation_context
+from app.ai.investigation_tools import execute_investigation_tool
 from app.ai.legal_service import (
     answer_legal_assistance_query,
     is_explicit_legal_request,
@@ -42,6 +43,7 @@ from app.parsers.common import normalize_phone_token
 from app.schemas.intelligence import (
     InvestigationChatResponse,
     SourceCitationItem,
+    ToolExecutionTrace,
 )
 from app.services.audit_service import append_audit_log
 from app.services.case_service import _get_isolated_case
@@ -106,6 +108,98 @@ def _bilingual_prefix(lang: str, en_txt: str, ta_txt: str, mixed_txt: str | None
     if lang == "mixed":
         return mixed_txt or f"{ta_txt} ({en_txt})"
     return en_txt
+
+
+_CONTRADICTORY_NEGATION_RE = re.compile(
+    r"(?i)\b(?:no\s+calls?|0\s+calls?|there\s+are\s+no\s+calls?|no\s+caf|no\s+records?\s+(?:found|available|exist)|"
+    r"not\s+available|insufficient\s+to\s+identify|is\s+missing)\b|"
+    r"(?:அழைப்புகள்\s+இல்லை|பதிவுகள்\s+இல்லை)"
+)
+_WRONG_ACRONYM_RE = re.compile(
+    r"(?i)\b(?:caller\s+fingerprint|customer\s+acquisition\s+form|call\s+analysis\s+form)\b"
+)
+
+
+def _validate_llm_narrative_against_facts(
+    llm_text: str,
+    *,
+    facts: list[str],
+    indicators: list[str],
+    evidence_ctx_blob: str,
+    unsupported: bool,
+    present_categories: set[str] | None = None,
+) -> tuple[bool, str | None]:
+    """
+    Verify that local LLM prose does not contradict deterministic tool results,
+    invent phone numbers/amounts, mis-expand acronyms, leak template tags, or loop repetitively.
+    """
+    text = llm_text.strip()
+    if not text:
+        return False, "empty_llm_output"
+
+    if "<filename:" in text.lower() or "<deterministic_summary" in text.lower():
+        return False, "template_tag_leakage"
+
+    grounded_blob = "\n".join([*facts, *indicators, evidence_ctx_blob])
+    has_positive_records = (not unsupported) and bool(facts or indicators)
+
+    # 1. Reject negation claims when deterministic tools actually found records.
+    if has_positive_records and _CONTRADICTORY_NEGATION_RE.search(text):
+        if re.search(r"(?i)\b(?:found\s+[1-9]\d*|top\s+communication|holds\s+[1-9]\d*|\d+\s+calls?)\b", grounded_blob):
+            return False, "contradicts_deterministic_positive_findings"
+
+    # 1b. Reject claims that a present evidence category (e.g. CAF, CDR, Bank) is missing.
+    if present_categories:
+        for cat in present_categories:
+            if re.search(rf"(?i)\bmissing\b[^.\n]*\b{re.escape(cat)}\b|\b{re.escape(cat)}\b[^.\n]*\b(?:is|are)\s+missing\b", text):
+                return False, f"contradicts_present_category:{cat}"
+
+    # 2. Reject invented acronym expansions (e.g. "Caller Fingerprint Analysis" for CAF).
+    if _WRONG_ACRONYM_RE.search(text):
+        return False, "incorrect_acronym_expansion"
+
+    # 3. Reject any 10-digit phone number not present in the grounded evidence/facts.
+    llm_phones = {
+        norm
+        for raw_p in _PHONE_EXTRACT_RE.findall(text)
+        if (norm := normalize_phone_token(raw_p))
+    }
+    if llm_phones:
+        grounded_digits = re.sub(r"\D", "", grounded_blob)
+        for p in llm_phones:
+            if p not in grounded_blob and p not in grounded_digits:
+                return False, f"ungrounded_phone_number:{p}"
+
+    # 4. Reject obvious repetition loops (same 4-word/token sequence repeated 3+ times).
+    words = text.split()
+    if len(words) >= 12:
+        ngrams: dict[tuple[str, ...], int] = {}
+        for i in range(len(words) - 3):
+            gram = tuple(words[i : i + 4])
+            ngrams[gram] = ngrams.get(gram, 0) + 1
+            if ngrams[gram] >= 3:
+                return False, "repetitive_generation_loop"
+
+    # 5. Reject garbled CJK / replacement characters (e.g. stray Chinese glyphs in Tamil/English output).
+    if re.search(r"[\u4e00-\u9fff\ufffd]", text):
+        return False, "garbled_character_artifact"
+
+    # 6. Reject truncated / mid-sentence outputs (unbalanced parens/brackets or missing sentence-ending punctuation).
+    if text.count("(") > text.count(")") or text.count("[") > text.count("]"):
+        return False, "truncated_incomplete_output"
+    if not re.search(r"[.!?\"'\)\]]$", text):
+        return False, "truncated_incomplete_output"
+
+    # 7. Reject fabricated HH:MM timestamps not present in grounded evidence/facts.
+    for hhmm in re.findall(r"\b([0-2]\d:[0-5]\d)\b", text):
+        if hhmm not in grounded_blob:
+            return False, f"ungrounded_timestamp:{hhmm}"
+
+    # 8. Reject mislabeling a CAF-identified suspect as "victim".
+    if "suspect" in grounded_blob.lower() and re.search(r"(?i)\bvictim'?s?\s+number\b", text):
+        return False, "contradicts_subscriber_role"
+
+    return True, None
 
 
 def ask_investigation_chat(
@@ -247,12 +341,16 @@ def ask_investigation_chat(
             if ipval and ipval not in followup_ips:
                 followup_ips.append(ipval)
 
-    # Use follow-up context if question uses coreference ("this number", "அந்த நம்பர்", "that number", "calls made by it")
+    # Use follow-up context if question uses coreference ("this number", "first number", "அந்த நம்பர்", etc.)
     has_coreference = any(
         cue in q_lower or cue in clean_question
         for cue in (
             "this number",
             "that number",
+            "first number",
+            "second number",
+            "previous number",
+            "above number",
             "same number",
             "those numbers",
             "them",
@@ -261,6 +359,8 @@ def ask_investigation_chat(
             "அந்த நம்பர்",
             "இந்த நம்பர்",
             "அதே நம்பர்",
+            "முதல் நம்பர்",
+            "அந்த எண்",
         )
     )
     target_phones = explicit_phones or (followup_phones[:2] if has_coreference else [])
@@ -270,8 +370,30 @@ def ask_investigation_chat(
     indicators: list[str] = []
     gaps: list[str] = []
     citations: list[SourceCitationItem] = []
+    tools_executed: list[ToolExecutionTrace] = []
     seen_cit_keys: set[str] = set()
     unsupported = False
+
+    def _run_tool_trace(tool_name: str, params: dict[str, Any] | None = None):
+        res = execute_investigation_tool(
+            db,
+            case_id=case.id,
+            officer=officer,
+            tool_name=tool_name,
+            params=params,
+            record_audit=False,
+        )
+        tools_executed.append(
+            ToolExecutionTrace(
+                tool_name=res.tool_name,
+                status=res.status,
+                duration_ms=res.duration_ms,
+                summary=res.summary,
+                citations_count=len(res.citations),
+                inputs=res.inputs,
+            )
+        )
+        return res
 
     def _add_cit(c: SourceCitationItem) -> None:
         key = f"{c.record_type}:{c.record_id}"
@@ -355,34 +477,63 @@ def ask_investigation_chat(
     else:
         file_map = get_case_file_lookup(db, case_id=case.id)
 
-        # Intent 1: Time-window / night calls
-        is_night_or_window = any(
+        # Intent 1: Time-window / night calls (English, Tamil script, Tanglish)
+        has_explicit_night_cue = any(
             kw in q_lower or kw in clean_question
-            for kw in ("10 pm", "5 am", "night", "between", "இரவு", "நேர", "pm", "am")
-        ) and any(kw in q_lower or kw in clean_question for kw in ("call", "cdr", "கால்", "அழைப்பு", "நம்பர்"))
+            for kw in (
+                "night", "late night", "midnight", "10 pm", "5 am",
+                "இரவு", "நள்ளிரவு", "rathiri", "iravu",
+            )
+        )
+        has_window_cue = any(
+            kw in q_lower or kw in clean_question
+            for kw in ("between", "நேர", "pm", "am")
+        ) and any(
+            kw in q_lower or kw in clean_question
+            for kw in ("call", "cdr", "activity", "கால்", "அழைப்பு", "நம்பர்")
+        )
+        is_night_or_window = has_explicit_night_cue or has_window_cue
 
-        # Intent 2: Top contacts / frequent callers
+        # Intent 2: Top contacts / frequent callers (English, Tamil script, Tanglish)
         is_top_contacts = any(
             kw in q_lower or kw in clean_question
-            for kw in ("top contact", "frequent", "most call", "who called", "அதிகமாக", "யார்", "நம்பர்கள்")
+            for kw in (
+                "top contact", "frequent", "most call", "who called", "most contacted",
+                "அதிகமாக", "அடிக்கடி", "தொடர் அழைப்பு", "நம்பர்கள்",
+                "athigam", "thodarbu", "yar call",
+            )
         )
 
-        # Intent 3: Bank transactions / shortly after calls
+        # Intent 3: Bank transactions / shortly after calls (English, Tamil script, Tanglish)
         is_txn_query = any(
             kw in q_lower or kw in clean_question
-            for kw in ("transaction", "bank", "upi", "debit", "credit", "after call", "பண", "வங்கி", "பரிவர்த்தனை")
+            for kw in (
+                "transaction", "bank", "upi", "debit", "credit", "after call", "financial",
+                "பண", "வங்கி", "பரிவர்த்தனை", "வரவு", "பற்று",
+                "panam", "vangi",
+            )
         )
 
-        # Intent 4: Links / relationships / IMEI / IP
+        # Intent 4: Links / relationships / IMEI / IP / CAF / follow-up number profile
         is_link_query = any(
             kw in q_lower or kw in clean_question
-            for kw in ("link", "connect", "relate", "relationship", "imei", "imsi", "ipdr", "caf", "தொடர்பு", "இணைப்பு")
+            for kw in (
+                "link", "connect", "relate", "relationship", "imei", "imsi", "ipdr", "caf",
+                "subscriber", "owner", "profile", "shared", "other case",
+                "தொடர்பு", "இணைப்பு", "உரிமையாளர்", "சந்தாதாரர்", "பிற வழக்கு",
+                "inaippu", "pira vazhakku",
+            )
         )
 
-        # Intent 5: Summary or missing information
+        # Intent 5: Summary, missing evidence gaps, or next-step recommendations
         is_summary_or_missing = any(
             kw in q_lower or kw in clean_question
-            for kw in ("summarize", "summary", "missing", "available evidence", "சுருக்கம்", "இல்லை", "தகவல்")
+            for kw in (
+                "summarize", "summary", "missing", "gap", "available evidence", "what evidence",
+                "next step", "recommend", "what should",
+                "சுருக்கம்", "இல்லை", "தகவல்", "ஆதாரங்கள் தேவை", "என்ன தேவை", "தேவை", "குறை", "அடுத்த",
+                "aadharam", "thevai", "kurai", "surukkam", "adutha",
+            )
         )
 
         if is_night_or_window:
@@ -391,6 +542,10 @@ def ask_investigation_chat(
                 (_to_24h(int(m_pair.group(1)), m_pair.group(2)), _to_24h(int(m_pair.group(3)), m_pair.group(4)))
                 if m_pair
                 else (22, 5)
+            )
+            _run_tool_trace(
+                "find_night_activity",
+                {"start_hour": s_hr, "end_hour": e_hr, "phone_number": target_phones[0] if target_phones else None},
             )
             cdrs = db.execute(select(CDRRecord).where(CDRRecord.case_id == case.id)).scalars().all()
             matched_cdrs: list[CDRRecord] = []
@@ -434,6 +589,11 @@ def ask_investigation_chat(
                     facts.append(f"• {cit.excerpt} [{cit.raw_reference}]")
 
         elif is_txn_query:
+            _run_tool_trace("correlate_calls_and_transactions", {"window_minutes": 30})
+            if any(kw in q_lower for kw in ("rapid", "credit", "debit", "pass-through")):
+                _run_tool_trace("analyze_rapid_credit_debit_sequences")
+            if any(kw in q_lower for kw in ("round", "repeated")):
+                _run_tool_trace("analyze_round_amount_transfers")
             call_bank_corrs = [
                 c for c in overview.correlations if c.correlation_type == "call_before_transaction"
             ]
@@ -500,8 +660,32 @@ def ask_investigation_chat(
                         _add_cit(cit)
 
         elif is_summary_or_missing:
+            if target_phones:
+                prof = _run_tool_trace("profile_number", {"phone_number": target_phones[0]})
+                if prof.status == "ok":
+                    facts.append(prof.summary)
+                    for cit in prof.citations[:4]:
+                        _add_cit(cit)
+            if any(
+                kw in q_lower or kw in clean_question
+                for kw in ("missing", "gap", "தேவை", "இல்லை", "குறை", "aadharam", "thevai", "kurai")
+            ):
+                _run_tool_trace("identify_evidence_gaps")
+            elif not target_phones:
+                _run_tool_trace("generate_case_summary")
             guidance = generate_investigation_guidance(db, case_id=case.id, officer=officer)
-            facts.append(guidance.executive_summary)
+            if lang == "ta":
+                facts.append(
+                    f"வழக்கு {case.crime_number}-ல் {total_parsed} சான்று பதிவுகள் உள்ளன "
+                    f"(CDR: {comp.cdr_count}, IPDR: {comp.ipdr_count}, CAF: {comp.caf_count}, Bank: {comp.bank_count}, Documents: {comp.document_extract_count})."
+                )
+            elif lang == "mixed":
+                facts.append(
+                    f"வழக்கு {case.crime_number}-ல் {total_parsed} parsed records உள்ளன "
+                    f"(CDR: {comp.cdr_count}, IPDR: {comp.ipdr_count}, CAF: {comp.caf_count}, Bank: {comp.bank_count}, Documents: {comp.document_extract_count})."
+                )
+            else:
+                facts.append(guidance.executive_summary)
             for gf in guidance.key_findings[:6]:
                 target_list = facts if gf.category == "direct_evidence" else indicators
                 target_list.append(f"• {gf.title}: {gf.detail}")
@@ -710,28 +894,60 @@ def ask_investigation_chat(
     # Optional local llama.cpp synthesis strictly grounded on sanitized case citations & rolling context.
     # Never invoke narrative synthesis on unsupported/uncited queries so ungrounded claims are refused.
     evidence_ctx_blob = (
-        "\n".join(f"[{c.raw_reference}] ({c.filename}) {c.excerpt}" for c in citations[:12])
+        "\n".join(f"[{c.raw_reference}] ({c.filename}) {c.excerpt}" for c in citations[:6])
+        if (citations and not unsupported)
+        else ""
+    )
+    deterministic_summary_blob = (
+        "\n".join([*facts[:4], *indicators[:2], *gaps[:2]])
         if (citations and not unsupported)
         else ""
     )
     conv_ctx_parts: list[str] = []
     if pre_rolling.summary_record is not None:
         conv_ctx_parts.append(pre_rolling.summary_record.summary_text)
-    for pm in pre_rolling.retained_messages[-4:]:
-        san_msg = sanitize_untrusted_evidence_text(pm.content, max_len=240)
+    for pm in pre_rolling.retained_messages[-2:]:
+        san_msg = sanitize_untrusted_evidence_text(pm.content, max_len=200)
         if san_msg.cleaned_text:
             conv_ctx_parts.append(f"{pm.role}: {san_msg.cleaned_text}")
     conv_ctx_blob = "\n".join(conv_ctx_parts)
+
+    present_categories = {
+        cat
+        for cat, cnt in (
+            ("CDR", comp.cdr_count),
+            ("IPDR", comp.ipdr_count),
+            ("CAF", comp.caf_count),
+            ("Bank", comp.bank_count),
+            ("Document", comp.document_extract_count),
+        )
+        if cnt > 0
+    }
 
     llm_text, llm_meta = synthesize_with_local_llama(
         prompt=clean_question,
         evidence_context=evidence_ctx_blob,
         language=lang,
         conversation_context=conv_ctx_blob,
+        deterministic_summary=deterministic_summary_blob,
         settings=cfg,
     )
     if llm_text and citations and not unsupported:
-        answer = f"{llm_text}\n\n{answer}"
+        is_valid_narrative, rejection_reason = _validate_llm_narrative_against_facts(
+            llm_text,
+            facts=facts,
+            indicators=indicators,
+            evidence_ctx_blob=evidence_ctx_blob,
+            unsupported=unsupported,
+            present_categories=present_categories,
+        )
+        if is_valid_narrative:
+            llm_meta["llm_narrative_accepted"] = True
+            answer = f"{llm_text}\n\n{answer}"
+        else:
+            llm_meta["llm_narrative_accepted"] = False
+            llm_meta["llm_rejection_reason"] = rejection_reason
+            llm_meta["mode"] = "deterministic_evidence_retrieval"
 
     asst_msg = add_case_conversation_message(
         db,
@@ -752,9 +968,47 @@ def ask_investigation_chat(
         settings=cfg,
         persist_if_exceeded=True,
     )
+    # Record lightweight tool trace for standard secondary intents when none ran yet
+    if total_parsed > 0 and not tools_executed:
+        if any(kw in q_lower or kw in clean_question for kw in ("other case", "common", "shared across", "பிற வழக்கு")):
+            tr = _run_tool_trace("find_shared_identifiers_across_cases")
+            if tr.status == "ok":
+                indicators.append(tr.summary)
+        elif any(kw in q_lower for kw in ("profile", "about number")) and target_phones:
+            tr = _run_tool_trace("profile_number", {"phone_number": target_phones[0]})
+            if tr.status == "ok":
+                facts.append(tr.summary)
+                for cit in tr.citations:
+                    _add_cit(cit)
+        elif any(kw in q_lower or kw in clean_question for kw in ("next", "recommend", "what should", "அடுத்த")):
+            tr = _run_tool_trace("recommend_investigation_steps")
+            if tr.status == "ok":
+                indicators.append(tr.summary)
+        elif any(kw in q_lower or kw in clean_question for kw in ("forward", "divert", "relay")):
+            tr = _run_tool_trace("detect_call_forwarding_indicators")
+            if tr.status == "ok":
+                indicators.append(tr.summary)
+        elif any(kw in q_lower or kw in clean_question for kw in ("spike", "burst")):
+            tr = _run_tool_trace("detect_activity_spikes")
+            if tr.status == "ok":
+                indicators.append(tr.summary)
+        elif any(kw in q_lower or kw in clean_question for kw in ("top contact", "frequent", "most call", "who called", "அதிகமாக")):
+            _run_tool_trace("find_frequent_contacts")
+        elif any(kw in q_lower or kw in clean_question for kw in ("missing", "gap", "இல்லை")):
+            _run_tool_trace("identify_evidence_gaps")
+        elif any(kw in q_lower or kw in clean_question for kw in ("summarize", "summary", "சுருக்கம்")):
+            _run_tool_trace("generate_case_summary")
+        elif any(kw in q_lower for kw in ("timeline", "chronolog")):
+            _run_tool_trace("build_unified_evidence_timeline")
+        elif any(kw in q_lower for kw in ("ipdr", "ip ", "session")):
+            _run_tool_trace("correlate_ipdr_sessions")
+        else:
+            _run_tool_trace("retrieve_source_records", {"query": clean_question[:80]})
+
     enriched_meta = {
         **llm_meta,
         "context_management": post_rolling.to_metadata_dict(),
+        "tools_executed_count": len(tools_executed),
     }
     asst_msg.model_metadata_json = enriched_meta
 
@@ -771,6 +1025,7 @@ def ask_investigation_chat(
         details={
             "language": lang,
             "citation_count": len(citations),
+            "tools_executed": [t.tool_name for t in tools_executed],
             "unsupported": unsupported,
             "prompt_injection_blocked": prompt_injection_blocked,
             "llm_used": enriched_meta.get("llm_used", False),
@@ -793,6 +1048,7 @@ def ask_investigation_chat(
         analytical_indicators=indicators,
         hypotheses_and_gaps=gaps,
         citations=citations,
+        tools_executed=tools_executed,
         unsupported_or_insufficient=unsupported,
         prompt_injection_blocked=prompt_injection_blocked,
         model_status=model_status,

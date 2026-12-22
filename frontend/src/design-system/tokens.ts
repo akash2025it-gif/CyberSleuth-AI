@@ -1,27 +1,32 @@
 /**
- * Authoritative CyberSleuth AI Design Tokens.
- * Approved Palette ONLY:
- * - Obsidian: #171717
- * - Graphite: #292929
- * - Warm Ivory: #F5F1E8
- * - Champagne: #B99A65
- * - Stone: #A7A196
- * - Muted Crimson: #8D3939
+ * Authoritative CyberSleuth AI Police Cyber-Forensics Design Tokens.
+ * Approved Visual Direction:
+ * - Deep Midnight Navy: #060D1A (canvas) / #0B1528 (elevated) / #111F38 (surface)
+ * - Electric Forensic Blue: #2563EB / #3B82F6
+ * - Cyan Highlights: #06B6D4 / #22D3EE
+ * - Restrained Amber: #D97706 / #F59E0B
+ * - Forensic Slate Text: #F1F5F9 (primary) / #94A3B8 (secondary)
+ * - Alert Crimson: #EF4444
  */
 export const PALETTE = {
-  obsidian: "#171717",
-  graphite: "#292929",
-  warmIvory: "#F5F1E8",
-  champagne: "#B99A65",
-  stone: "#A7A196",
-  mutedCrimson: "#8D3939",
+  midnightNavy: "#060D1A",
+  elevatedNavy: "#0B1528",
+  surfaceNavy: "#111F38",
+  forensicBlue: "#2563EB",
+  cyanHighlight: "#22D3EE",
+  restrainedAmber: "#F59E0B",
+  slatePrimary: "#F1F5F9",
+  slateSecondary: "#94A3B8",
+  alertCrimson: "#EF4444",
 } as const;
 
 export const WORKSTATION_RULES = {
-  primaryCanvas: PALETTE.obsidian,
-  elevatedSurface: PALETTE.graphite,
-  evidenceTableSurface: PALETTE.warmIvory,
-  activeAccent: PALETTE.champagne,
-  secondaryText: PALETTE.stone,
-  criticalAlert: PALETTE.mutedCrimson,
+  primaryCanvas: PALETTE.midnightNavy,
+  elevatedSurface: PALETTE.elevatedNavy,
+  cardSurface: PALETTE.surfaceNavy,
+  activeAccent: PALETTE.forensicBlue,
+  highlightAccent: PALETTE.cyanHighlight,
+  warningAccent: PALETTE.restrainedAmber,
+  secondaryText: PALETTE.slateSecondary,
+  criticalAlert: PALETTE.alertCrimson,
 } as const;

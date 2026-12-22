@@ -233,6 +233,53 @@ export interface LegalAssistanceResponse {
   model_metadata: Record<string, unknown>;
 }
 
+export interface ToolExecutionTrace {
+  tool_name: string;
+  status: "ok" | "empty" | "error" | "blocked";
+  duration_ms: number;
+  summary: string;
+  citations_count: number;
+  inputs: Record<string, unknown>;
+}
+
+export interface InvestigationLeadItem {
+  lead_id: string;
+  target_key: string;
+  lead_type:
+    | "frequent_contact"
+    | "night_communication"
+    | "cross_case_match"
+    | "call_before_transaction"
+    | "rapid_credit_debit"
+    | "repeated_round_transfer"
+    | "shared_identifier"
+    | "call_forwarding_indicator"
+    | "activity_spike"
+    | "evidence_gap";
+  severity: "high" | "medium" | "low";
+  finding: string;
+  why_it_matters: string;
+  supporting_records: string[];
+  source_references: SourceCitationItem[];
+  confidence_and_limitations: string;
+  suggested_next_action: string;
+  verification_status: "pending" | "verified" | "rejected";
+  verification_notes: string | null;
+  verified_by_name: string | null;
+}
+
+export interface InvestigationLeadsResponse {
+  case_id: string;
+  crime_number: string;
+  total_leads: number;
+  high_priority_count: number;
+  pending_review_count: number;
+  verified_count: number;
+  rejected_count: number;
+  disclaimer: string;
+  leads: InvestigationLeadItem[];
+}
+
 export interface InvestigationChatResponse {
   case_id: string;
   crime_number: string;
@@ -244,6 +291,7 @@ export interface InvestigationChatResponse {
   analytical_indicators: string[];
   hypotheses_and_gaps: string[];
   citations: SourceCitationItem[];
+  tools_executed?: ToolExecutionTrace[];
   unsupported_or_insufficient: boolean;
   prompt_injection_blocked: boolean;
   model_status: LocalModelStatusResponse;
@@ -285,7 +333,7 @@ export interface EvidenceTimelineResponse {
   undated_events: TimelineEventItem[];
 }
 
-export type FindingTargetKind = "node" | "edge" | "correlation";
+export type FindingTargetKind = "node" | "edge" | "correlation" | "lead";
 export type FindingVerificationStatus = "verified" | "rejected" | "pending";
 
 export interface FindingVerificationUpsertRequest {

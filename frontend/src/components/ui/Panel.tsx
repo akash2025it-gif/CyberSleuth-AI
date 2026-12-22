@@ -11,9 +11,9 @@ export interface PanelProps {
 }
 
 const SURFACE_CLASSES: Record<NonNullable<PanelProps["surface"]>, string> = {
-  graphite: "bg-graphite text-ivory border-stone/20",
-  obsidian: "bg-obsidian text-ivory border-stone/25",
-  ivory: "bg-ivory text-obsidian border-stone/50",
+  graphite: "bg-navy-800/90 text-slate-100 border-slate-700/60",
+  obsidian: "bg-navy-900/95 text-slate-100 border-slate-700/50",
+  ivory: "bg-navy-800/95 text-slate-100 border-slate-700/60",
 };
 
 export const Panel: React.FC<PanelProps> = ({
@@ -24,43 +24,24 @@ export const Panel: React.FC<PanelProps> = ({
   children,
   className,
 }) => {
-  const isIvory = surface === "ivory";
-
   return (
     <section
       className={cn(
-        "border rounded-sm shadow-panel",
+        "border rounded-md shadow-panel backdrop-blur-sm",
         SURFACE_CLASSES[surface],
         className,
       )}
     >
       {(title || actions) && (
-        <header
-          className={cn(
-            "flex items-start justify-between gap-4 px-5 py-3.5 border-b",
-            isIvory ? "border-obsidian/15" : "border-stone/15",
-          )}
-        >
+        <header className="flex items-start justify-between gap-4 px-5 py-3.5 border-b border-slate-700/50">
           <div>
             {title && (
-              <h2
-                className={cn(
-                  "text-sm font-semibold tracking-wide",
-                  isIvory ? "text-obsidian" : "text-ivory",
-                )}
-              >
+              <h2 className="text-sm font-semibold tracking-wide text-slate-100">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p
-                className={cn(
-                  "text-xs mt-0.5",
-                  isIvory ? "text-obsidian/70" : "text-stone",
-                )}
-              >
-                {subtitle}
-              </p>
+              <p className="text-xs mt-0.5 text-slate-400">{subtitle}</p>
             )}
           </div>
           {actions && <div className="shrink-0">{actions}</div>}

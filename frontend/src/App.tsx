@@ -277,13 +277,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!token || !user || !session || session.is_locked) return;
-    if (user.role === "investigating_officer" && activeRoute === "io-command-centre") {
+    if (user.role === "investigating_officer" && (activeRoute === "io-command-centre" || !ioData)) {
       void loadIoHome(token);
     }
-    if (user.role === "administrator" && activeRoute === "admin-dashboard") {
+    if (user.role === "administrator" && (activeRoute === "admin-dashboard" || !adminData)) {
       void loadAdminHome(token);
     }
-  }, [activeRoute, loadAdminHome, loadIoHome, session, token, user]);
+  }, [activeRoute, adminData, ioData, loadAdminHome, loadIoHome, session, token, user]);
 
   const handleLockSession = useCallback(async () => {
     if (!token) return;
@@ -458,11 +458,13 @@ export const App: React.FC = () => {
 
   if (isInitializing) {
     return (
-      <div className="min-h-screen bg-obsidian text-ivory flex items-center justify-center p-6">
+      <div className="min-h-screen bg-navy-950 text-slate-100 flex items-center justify-center p-6">
         <div className="text-center space-y-4">
-          <BrandMark size={36} />
-          <p className="text-xs font-mono text-stone">
-            Verifying local workstation status...
+          <div className="flex justify-center">
+            <BrandMark />
+          </div>
+          <p className="text-xs font-mono text-slate-400">
+            Verifying workstation session...
           </p>
         </div>
       </div>
@@ -521,6 +523,13 @@ export const App: React.FC = () => {
             error={ioError}
             onRefresh={() => void loadIoHome(token)}
             onNavigate={handleNavigate}
+            onOpenGraph={() => {
+              if (ioData?.recent_cases?.[0]) {
+                setSelectedCaseId(ioData.recent_cases[0].id);
+              }
+              setIntelligenceTab("graph");
+              handleNavigate("io-ai-assistant");
+            }}
             onOpenCase={handleOpenCase}
             onCreateNewCase={() => {
               setOpenCreateCaseModal(true);
@@ -661,25 +670,25 @@ export const App: React.FC = () => {
         return <AuditLogView token={token} />;
       case "admin-anonymisation":
         return (
-          <div className="max-w-4xl space-y-5">
+          <div className="max-w-4xl space-y-5 cs-fade-in">
             <div>
-              <p className="cs-eyebrow text-burgundy">Governance Policy</p>
-              <h1 className="text-2xl font-bold text-obsidian mt-1">
+              <p className="cs-eyebrow text-forensic-cyan">Governance Policy</p>
+              <h1 className="text-2xl font-bold text-white mt-1">
                 Data Isolation &amp; Case Access Controls
               </h1>
-              <p className="text-xs text-obsidian/70 mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 CyberSleuth AI enforces strict officer-level case isolation and does not expose unredacted PII across officers.
               </p>
             </div>
-            <Panel surface="ivory" title="Active Isolation Controls">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-obsidian/85">
-                <div className="p-3 bg-white border border-stone/35 rounded-sm">
-                  <p className="font-mono text-[10px] uppercase text-obsidian/60">Cross-Officer Isolation</p>
-                  <p className="font-semibold mt-1">Enforced at database query layer</p>
+            <Panel surface="graphite" title="Active Isolation Controls">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs text-slate-200">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="font-mono text-[10px] uppercase text-forensic-cyan">Cross-Officer Isolation</p>
+                  <p className="font-semibold mt-1 text-white">Enforced at database query layer</p>
                 </div>
-                <div className="p-3 bg-white border border-stone/35 rounded-sm">
-                  <p className="font-mono text-[10px] uppercase text-obsidian/60">Audit Chain</p>
-                  <p className="font-semibold mt-1">Append-only SHA-256 ledger</p>
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="font-mono text-[10px] uppercase text-forensic-cyan">Audit Chain</p>
+                  <p className="font-semibold mt-1 text-white">Append-only SHA-256 ledger</p>
                 </div>
               </div>
             </Panel>
@@ -687,35 +696,35 @@ export const App: React.FC = () => {
         );
       case "admin-models":
         return (
-          <div className="max-w-4xl space-y-5">
+          <div className="max-w-4xl space-y-5 cs-fade-in">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="cs-eyebrow text-burgundy">AI Governance</p>
-                <h1 className="text-2xl font-bold text-obsidian mt-1">
+                <p className="cs-eyebrow text-forensic-cyan">AI Governance</p>
+                <h1 className="text-2xl font-bold text-white mt-1">
                   Local AI Runtime &amp; Retrieval Status
                 </h1>
               </div>
-              <Button variant="ivory" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
+              <Button variant="secondary" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
                 Back to Admin Dashboard
               </Button>
             </div>
-            <Panel surface="ivory" title="Configured Runtime Telemetry">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-obsidian">
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">Configured Model</p>
-                  <p className="font-mono font-semibold mt-1 break-all">
+            <Panel surface="graphite" title="Configured Runtime Telemetry">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-100">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">Configured Model</p>
+                  <p className="font-mono font-semibold mt-1 break-all text-forensic-cyan">
                     {adminData?.system_readiness.active_model_filename ?? "qwen2.5-7b-instruct-q4_k_m.gguf"}
                   </p>
                 </div>
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">Runtime Status</p>
-                  <p className="font-mono font-semibold mt-1 uppercase">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">Runtime Status</p>
+                  <p className="font-mono font-semibold mt-1 uppercase text-amber-300">
                     {adminData?.system_readiness.model_status ?? "not_installed"}
                   </p>
                 </div>
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">Fallback Mode</p>
-                  <p className="font-mono font-semibold mt-1">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">Fallback Mode</p>
+                  <p className="font-mono font-semibold mt-1 text-white">
                     Deterministic Retrieval (Zero Cloud API)
                   </p>
                 </div>
@@ -725,35 +734,35 @@ export const App: React.FC = () => {
         );
       case "admin-config":
         return (
-          <div className="max-w-4xl space-y-5">
+          <div className="max-w-4xl space-y-5 cs-fade-in">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="cs-eyebrow text-burgundy">System Telemetry</p>
-                <h1 className="text-2xl font-bold text-obsidian mt-1">
+                <p className="cs-eyebrow text-forensic-cyan">System Telemetry</p>
+                <h1 className="text-2xl font-bold text-white mt-1">
                   Workstation Health &amp; Security Policy
                 </h1>
               </div>
-              <Button variant="ivory" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
+              <Button variant="secondary" size="sm" onClick={() => handleNavigate("admin-dashboard")}>
                 Back to Admin Dashboard
               </Button>
             </div>
-            <Panel surface="ivory" title="Live Infrastructure Checks">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-obsidian">
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">PostgreSQL Status</p>
-                  <p className="font-mono font-semibold mt-1 uppercase">
+            <Panel surface="graphite" title="Live Infrastructure Checks">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-slate-100">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">PostgreSQL Status</p>
+                  <p className="font-mono font-semibold mt-1 uppercase text-emerald-400">
                     {adminData?.system_readiness.database_status ?? "checking"}
                   </p>
                 </div>
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">Network Policy</p>
-                  <p className="font-mono font-semibold mt-1">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">Network Policy</p>
+                  <p className="font-mono font-semibold mt-1 text-white">
                     {adminData?.system_readiness.offline_mode ? "Offline Enforced" : "Web HTTPS / Local"}
                   </p>
                 </div>
-                <div className="p-3.5 bg-white border border-stone/35 rounded-sm">
-                  <p className="cs-eyebrow text-obsidian/60">Inactivity Lock</p>
-                  <p className="font-mono font-semibold mt-1">
+                <div className="p-4 bg-navy-900/80 border border-slate-700/70 rounded-md">
+                  <p className="cs-eyebrow text-slate-400">Inactivity Lock</p>
+                  <p className="font-mono font-semibold mt-1 text-forensic-cyan">
                     {adminData?.system_readiness.inactivity_timeout_minutes ?? 30} minutes
                   </p>
                 </div>
@@ -764,12 +773,33 @@ export const App: React.FC = () => {
     }
   };
 
+  const alertCount =
+    (ioData?.pending_evidence_reviews_count ?? 0) +
+    (ioData?.processing_warnings_count ?? 0) +
+    (ioData?.pending_verifications_count ?? 0);
+
   return (
     <WorkstationShell
       user={user}
       activeRoute={activeRoute}
+      activeIntelligenceTab={intelligenceTab}
       readiness={currentReadiness}
+      alertCount={alertCount}
       onNavigate={handleNavigate}
+      onOpenIntelligenceTab={(tab) => {
+        if (!selectedCaseId && ioData?.recent_cases?.[0]) {
+          setSelectedCaseId(ioData.recent_cases[0].id);
+        }
+        setIntelligenceTab(tab);
+        handleNavigate("io-ai-assistant");
+      }}
+      onNewInvestigation={() => {
+        setOpenCreateCaseModal(true);
+        handleNavigate("io-cases");
+      }}
+      onGlobalSearch={() => {
+        handleNavigate(user.role === "administrator" ? "admin-audit" : "io-cases");
+      }}
       onLockSession={() => void handleLockSession()}
       onSignOut={() => void handleSignOut()}
     >

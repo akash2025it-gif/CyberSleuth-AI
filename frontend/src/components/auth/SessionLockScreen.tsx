@@ -47,34 +47,34 @@ export const SessionLockScreen: React.FC<SessionLockScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-obsidian text-ivory flex items-center justify-center p-6">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-screen bg-navy-950 text-slate-100 flex items-center justify-center p-6 cs-forensic-dots">
+      <div className="w-full max-w-md space-y-6 cs-fade-in">
         <div className="flex items-center justify-between">
-          <BrandMark size={32} subtitle="Session Locked" />
+          <BrandMark subtitle="Session Locked" />
           <Badge tone="warning" mono>
             LOCKED ({inactivityMinutes}m POLICY)
           </Badge>
         </div>
 
-        <div className="bg-graphite border border-champagne/40 rounded-sm p-6 space-y-5 shadow-elevated">
+        <div className="cs-glass-card rounded-xl p-6 space-y-5 shadow-elevated">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 bg-obsidian border border-champagne/50 rounded-sm text-champagne">
+            <div className="p-2.5 bg-navy-900 border border-amber-500/40 rounded-lg text-amber-400">
               <Lock className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-ivory">
+              <h1 className="text-lg font-semibold text-white">
                 Workstation Locked
               </h1>
-              <p className="text-xs text-stone mt-1">
+              <p className="text-xs text-slate-400 mt-1">
                 Active case and administrative data are masked. Re-verify your
                 credentials to resume.
               </p>
             </div>
           </div>
 
-          <div className="bg-obsidian/80 border border-stone/20 rounded-sm px-4 py-3 text-xs space-y-1">
-            <p className="text-ivory font-medium">{user.full_name}</p>
-            <p className="font-mono text-stone">
+          <div className="bg-navy-950/90 border border-slate-700/70 rounded-lg px-4 py-3 text-xs space-y-1">
+            <p className="text-white font-medium">{user.full_name}</p>
+            <p className="font-mono text-slate-400">
               @{user.username} &bull;{" "}
               {user.role === "administrator"
                 ? "Police Administrator"

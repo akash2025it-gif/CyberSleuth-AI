@@ -163,10 +163,10 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-sans font-bold text-obsidian">
+          <h1 className="text-2xl sm:text-3xl font-sans font-bold text-white">
             Append-Only Audit Log Viewer
           </h1>
-          <p className="text-sm text-obsidian/70 mt-1">
+          <p className="text-sm text-slate-400 mt-1">
             Immutable, SHA-256 hash-chained workstation activity ledger with integrity verification and signed CSV/JSON export.
           </p>
         </div>
@@ -235,20 +235,20 @@ export const AuditLogView: React.FC<AuditLogViewProps> = ({ token }) => {
             value={actionFilter}
             onChange={(e) => setActionFilter(e.target.value)}
             placeholder="Filter action (e.g. DOCUMENT_GENERATED)"
-            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+            className="h-9 px-3 bg-navy-950 text-white border border-slate-700 rounded-md placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
           />
           <input
             type="text"
             value={actorFilter}
             onChange={(e) => setActorFilter(e.target.value)}
             placeholder="Filter actor username"
-            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+            className="h-9 px-3 bg-navy-950 text-white border border-slate-700 rounded-md placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
           />
           <select
             aria-label="Outcome Filter"
             value={outcomeFilter}
             onChange={(e) => setOutcomeFilter(e.target.value)}
-            className="h-9 px-2.5 bg-white border border-stone/45 rounded-sm"
+            className="h-9 px-3 bg-navy-950 text-white border border-slate-700 rounded-md placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
           >
             <option value="">All Outcomes</option>
             <option value="success">Success</option>
