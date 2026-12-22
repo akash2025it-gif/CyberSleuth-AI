@@ -115,6 +115,7 @@ export const App: React.FC = () => {
   const [isInitializing, setIsInitializing] = useState(true);
   const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
   const [backendReachable, setBackendReachable] = useState(true);
+  const [backendChecking, setBackendChecking] = useState(true);
 
   const [token, setToken] = useState<string | null>(() =>
     isDesktopElectronMode()
@@ -152,15 +153,35 @@ export const App: React.FC = () => {
   const inactivityTimerRef = useRef<number | null>(null);
 
   const loadSetup = useCallback(async () => {
-    try {
-      const status = await fetchSetupStatus();
-      setSetupStatus(status);
-      setBackendReachable(true);
-    } catch {
-      setBackendReachable(false);
-      setSetupStatus(null);
+    setBackendChecking(true);
+    const isVitest = import.meta.env.MODE === "test";
+    const maxAttempts = !isVitest && isBrowserWebMode() ? 4 : 1;
+    const retryDelaysMs = [3000, 5000, 8000];
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const status = await fetchSetupStatus();
+        setSetupStatus(status);
+        setBackendReachable(true);
+        setBackendChecking(false);
+        return;
+      } catch {
+        if (attempt < maxAttempts - 1) {
+          await new Promise((r) => window.setTimeout(r, retryDelaysMs[attempt] ?? 5000));
+        }
+      }
     }
+    setBackendReachable(false);
+    setSetupStatus(null);
+    setBackendChecking(false);
   }, []);
+
+  useEffect(() => {
+    if (import.meta.env.MODE === "test" || backendReachable || !isBrowserWebMode()) return;
+    const id = window.setInterval(() => {
+      void loadSetup();
+    }, 10000);
+    return () => window.clearInterval(id);
+  }, [backendReachable, loadSetup]);
 
   const clearSessionState = useCallback(() => {
     if (isDesktopElectronMode()) {
@@ -275,15 +296,23 @@ export const App: React.FC = () => {
     };
   }, [clearSessionState, loadSetup]);
 
+  const initialHomeLoadedRef = useRef(false);
+
   useEffect(() => {
-    if (!token || !user || !session || session.is_locked) return;
-    if (user.role === "investigating_officer" && (activeRoute === "io-command-centre" || !ioData)) {
+    if (!token || !user || !session || session.is_locked) {
+      initialHomeLoadedRef.current = false;
+      return;
+    }
+    const shouldFetch = !initialHomeLoadedRef.current;
+    if (user.role === "investigating_officer" && (activeRoute === "io-command-centre" || shouldFetch)) {
+      initialHomeLoadedRef.current = true;
       void loadIoHome(token);
     }
-    if (user.role === "administrator" && (activeRoute === "admin-dashboard" || !adminData)) {
+    if (user.role === "administrator" && (activeRoute === "admin-dashboard" || shouldFetch)) {
+      initialHomeLoadedRef.current = true;
       void loadAdminHome(token);
     }
-  }, [activeRoute, adminData, ioData, loadAdminHome, loadIoHome, session, token, user]);
+  }, [activeRoute, loadAdminHome, loadIoHome, session, token, user]);
 
   const handleLockSession = useCallback(async () => {
     if (!token) return;
@@ -476,6 +505,7 @@ export const App: React.FC = () => {
       <LoginScreen
         setupStatus={setupStatus}
         backendReachable={backendReachable}
+        backendChecking={backendChecking}
         onAuthenticated={handleAuthenticated}
         onBootstrapComplete={loadSetup}
       />

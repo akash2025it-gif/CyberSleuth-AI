@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_v1_router
 from app.core.config import get_settings, validate_runtime_configuration
 from app.db.session import get_session_factory
+from app.services.auth_service import ensure_default_demo_officer
 from app.services.job_worker import evidence_job_worker
 from app.services.processing_service import recover_interrupted_jobs_on_startup
 
@@ -23,6 +24,7 @@ async def _lifespan(_app: FastAPI):
             session_factory = get_session_factory(settings.database_url)
             with session_factory() as db:
                 recover_interrupted_jobs_on_startup(db)
+                ensure_default_demo_officer(db, settings)
         except Exception:
             # Startup recovery is best-effort when DB is unmigrated/unavailable in test mode.
             pass

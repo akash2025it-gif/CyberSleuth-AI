@@ -183,7 +183,9 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
   const isAdmin = user.role === "administrator";
-  const isJudgeDemo = user.username.startsWith("judge_demo_");
+  const isJudgeDemo =
+    user.username === "judge@cybersleuth.ai" ||
+    user.username.startsWith("judge_demo_");
   const navItems = isAdmin ? ADMIN_NAV_ITEMS : IO_NAV_ITEMS;
 
   const handleNavClick = (item: NavItem) => {

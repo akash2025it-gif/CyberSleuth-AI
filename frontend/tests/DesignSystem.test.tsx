@@ -51,7 +51,7 @@ describe("CyberSleuth AI Design System (Milestone 1)", () => {
     render(<App />);
 
     expect(
-      await screen.findByText("Local Backend Service Unreachable"),
+      await screen.findByText(/Backend Service Unreachable/i),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/CyberSleuth/i).length).toBeGreaterThan(0);
   });

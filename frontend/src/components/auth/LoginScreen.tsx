@@ -3,6 +3,8 @@ import {
   Activity,
   ArrowRight,
   Bot,
+  Check,
+  Copy,
   Cpu,
   Database,
   Eye,
@@ -64,9 +66,13 @@ function writeRememberedUsername(username: string | null): void {
   }
 }
 
+const DEFAULT_DEMO_EMAIL = "judge@cybersleuth.ai";
+const DEFAULT_DEMO_PASSWORD = "CyberSleuth@Demo2026";
+
 interface LoginScreenProps {
   setupStatus: SetupStatus | null;
   backendReachable: boolean;
+  backendChecking?: boolean;
   onAuthenticated: (auth: AuthResponse) => void;
   onBootstrapComplete: () => Promise<void>;
 }
@@ -74,12 +80,24 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   setupStatus,
   backendReachable,
+  backendChecking = false,
   onAuthenticated,
   onBootstrapComplete,
 }) => {
   const isBootstrapMode = Boolean(setupStatus?.requires_initial_setup);
 
-  const [authTab, setAuthTab] = useState<"officer" | "judge">("officer");
+  const [authTab, setAuthTab] = useState<"officer" | "judge" | "bootstrap">(
+    isBootstrapMode ? "bootstrap" : "officer",
+  );
+  const [copiedField, setCopiedField] = useState<"email" | "password" | null>(null);
+
+  useEffect(() => {
+    if (isBootstrapMode) {
+      setAuthTab("bootstrap");
+    } else if (authTab === "bootstrap") {
+      setAuthTab("officer");
+    }
+  }, [isBootstrapMode]);
   const [username, setUsername] = useState(() => readRememberedUsername());
   const [rememberMe, setRememberMe] = useState(() =>
     Boolean(readRememberedUsername()),
@@ -220,7 +238,24 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     ? "Local AI Standby"
     : health?.model_status === "available"
       ? "Local AI Ready"
-      : "Local AI Ready (Offline)";
+      : "Deterministic Retrieval Mode";
+
+  const copyDemoValue = async (field: "email" | "password", val: string) => {
+    try {
+      await navigator.clipboard?.writeText(val);
+      setCopiedField(field);
+      window.setTimeout(() => setCopiedField(null), 1800);
+    } catch {
+      // Ignore clipboard permissions in headless/restricted contexts
+    }
+  };
+
+  const applyDemoCredentials = () => {
+    setUsername(DEFAULT_DEMO_EMAIL);
+    setPassword(DEFAULT_DEMO_PASSWORD);
+    setAuthTab("officer");
+    setErrorMessage(null);
+  };
 
   return (
     <div className="relative min-h-screen w-full overflow-x-hidden bg-navy-950 text-slate-100 flex flex-col">
@@ -323,54 +358,68 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         {/* Right Glassmorphic Authentication Panel */}
         <main className="w-full max-w-[420px] cs-fade-in">
           <div className="cs-glass-card rounded-xl p-6 sm:p-8 space-y-5">
-            {/* Segmented Mode Tabs */}
-            {!isBootstrapMode && (
-              <div
-                role="tablist"
-                aria-label="Authentication Mode"
-                className="grid grid-cols-2 p-1 rounded-lg bg-navy-950/80 border border-slate-700/70"
+            {/* Segmented Mode Tabs (Judge Demo & Officer Login always accessible even while initial Admin setup is pending) */}
+            <div
+              role="tablist"
+              aria-label="Authentication Mode"
+              className={`grid ${isBootstrapMode ? "grid-cols-3" : "grid-cols-2"} p-1 rounded-lg bg-navy-950/80 border border-slate-700/70 gap-1`}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authTab === "officer"}
+                onClick={() => setAuthTab("officer")}
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all ${
+                  authTab === "officer"
+                    ? "bg-forensic-blue text-white shadow-glow"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
               >
+                <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                Officer Login
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authTab === "judge"}
+                onClick={() => setAuthTab("judge")}
+                className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all ${
+                  authTab === "judge"
+                    ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                Judge Demo
+              </button>
+              {isBootstrapMode && (
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={authTab === "officer"}
-                  onClick={() => setAuthTab("officer")}
-                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-semibold transition-all ${
-                    authTab === "officer"
-                      ? "bg-forensic-blue text-white shadow-glow"
+                  aria-selected={authTab === "bootstrap"}
+                  onClick={() => setAuthTab("bootstrap")}
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all ${
+                    authTab === "bootstrap"
+                      ? "bg-forensic-cyan/20 text-forensic-cyan border border-forensic-cyan/40"
                       : "text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <UserIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                  Officer Login
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  Admin Setup
                 </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={authTab === "judge"}
-                  onClick={() => setAuthTab("judge")}
-                  className={`flex items-center justify-center gap-2 py-2 px-3 rounded-md text-xs font-semibold transition-all ${
-                    authTab === "judge"
-                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                >
-                  <Scale className="h-3.5 w-3.5" aria-hidden="true" />
-                  Judge Demo
-                </button>
-              </div>
-            )}
+              )}
+            </div>
 
             <div className="text-center space-y-1">
               <h1 className="text-2xl font-sans font-bold text-white tracking-tight">
-                {isBootstrapMode
+                {authTab === "bootstrap"
                   ? "Initialize Admin"
                   : authTab === "judge"
                     ? "Judge Demo Sandbox"
                     : "Welcome Back"}
               </h1>
               <p className="text-xs text-slate-400">
-                {isBootstrapMode
+                {authTab === "bootstrap"
                   ? "Provision the initial Police Administrator account"
                   : authTab === "judge"
                     ? "Launch an isolated Investigating Officer workspace with synthetic UPI fraud evidence"
@@ -378,16 +427,28 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </p>
             </div>
 
-            {!backendReachable && (
+            {backendChecking && isBrowserWebMode() ? (
               <AlertBanner
-                tone="critical"
-                title="Local Backend Service Unreachable"
-                message={
-                  isBrowserWebMode()
-                    ? "Unable to reach the CyberSleuth AI API service. Check network connectivity or backend status."
-                    : "Start the local CyberSleuth AI FastAPI service on 127.0.0.1:8741 before signing in."
-                }
+                tone="info"
+                title="Connecting to Production API Service"
+                message="Waking the CyberSleuth AI backend service (initial cold start may take 30–50 seconds). Retrying automatically..."
               />
+            ) : (
+              !backendReachable && (
+                <AlertBanner
+                  tone="critical"
+                  title={
+                    isBrowserWebMode()
+                      ? "Production Backend Service Unreachable"
+                      : "Local Backend Service Unreachable"
+                  }
+                  message={
+                    isBrowserWebMode()
+                      ? "Unable to reach the CyberSleuth AI API service. Check network connectivity or backend status."
+                      : "Start the local CyberSleuth AI FastAPI service on 127.0.0.1:8741 before signing in."
+                  }
+                />
+              )
             )}
 
             {errorMessage && (
@@ -412,12 +473,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               />
             )}
 
-            {isBootstrapMode ? (
-              <form
-                onSubmit={(e) => void handleBootstrapSubmit(e)}
-                className="space-y-3"
-                noValidate
-              >
+            {authTab === "bootstrap" && isBootstrapMode ? (
+              <div className="space-y-4">
+                <form
+                  onSubmit={(e) => void handleBootstrapSubmit(e)}
+                  className="space-y-3"
+                  noValidate
+                >
                 <Input
                   label="Admin Username"
                   placeholder="e.g., admin.cyber"
@@ -476,6 +538,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   Provision Administrator
                 </Button>
               </form>
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                isLoading={isSubmitting}
+                disabled={!backendReachable}
+                onClick={() => void handleJudgeDemo()}
+                leftIcon={<Scale className="h-4 w-4 text-amber-400" aria-hidden="true" />}
+                className="w-full text-xs font-semibold border-amber-500/40 hover:border-amber-400/80 text-amber-200 bg-navy-900/70"
+              >
+                Enter Judge Demo (Synthetic IO Sandbox)
+              </Button>
+            </div>
             ) : authTab === "judge" ? (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-navy-950/75 border border-amber-500/30 space-y-2 text-xs text-slate-300">
@@ -490,6 +565,45 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     zero setup. Contains <strong className="text-amber-200">fully synthetic demonstration data only</strong>;
                     not connected to official police databases.
                   </p>
+                </div>
+
+                <div className="p-3 rounded-lg bg-navy-950/80 border border-slate-700/70 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono uppercase tracking-wider text-forensic-cyan">
+                      Synthetic Demo Credentials (IO)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={applyDemoCredentials}
+                      className="text-amber-300 hover:text-amber-200 font-semibold underline"
+                    >
+                      Fill Login Form
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 font-mono text-slate-200">
+                    <span className="truncate">{DEFAULT_DEMO_EMAIL}</span>
+                    <button
+                      type="button"
+                      aria-label="Copy demo email"
+                      onClick={() => void copyDemoValue("email", DEFAULT_DEMO_EMAIL)}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-slate-300"
+                    >
+                      {copiedField === "email" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                      <span>{copiedField === "email" ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 font-mono text-slate-200">
+                    <span className="truncate">{DEFAULT_DEMO_PASSWORD}</span>
+                    <button
+                      type="button"
+                      aria-label="Copy demo password"
+                      onClick={() => void copyDemoValue("password", DEFAULT_DEMO_PASSWORD)}
+                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-slate-300"
+                    >
+                      {copiedField === "password" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                      <span>{copiedField === "password" ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
                 </div>
 
                 <Button
@@ -593,6 +707,43 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                     <span className="h-px flex-1 bg-slate-700/70" />
                     <span>or</span>
                     <span className="h-px flex-1 bg-slate-700/70" />
+                  </div>
+
+                  <div className="p-2.5 rounded-lg bg-navy-950/70 border border-slate-700/60 text-left space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-forensic-cyan uppercase tracking-wider">
+                        Demo IO Account (Synthetic)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={applyDemoCredentials}
+                        className="text-amber-300 hover:text-amber-200 font-semibold underline"
+                      >
+                        Fill Demo
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 font-mono text-slate-300">
+                      <span className="truncate">{DEFAULT_DEMO_EMAIL}</span>
+                      <button
+                        type="button"
+                        aria-label="Copy demo email on officer login"
+                        onClick={() => void copyDemoValue("email", DEFAULT_DEMO_EMAIL)}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-slate-300 shrink-0"
+                      >
+                        {copiedField === "email" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 font-mono text-slate-300">
+                      <span className="truncate">{DEFAULT_DEMO_PASSWORD}</span>
+                      <button
+                        type="button"
+                        aria-label="Copy demo password on officer login"
+                        onClick={() => void copyDemoValue("password", DEFAULT_DEMO_PASSWORD)}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-navy-800 hover:bg-navy-700 text-slate-300 shrink-0"
+                      >
+                        {copiedField === "password" ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                      </button>
+                    </div>
                   </div>
 
                   <Button

@@ -143,6 +143,56 @@ def bootstrap_initial_admin(
     return admin
 
 
+DEFAULT_DEMO_EMAIL = "judge@cybersleuth.ai"
+DEFAULT_DEMO_PASSWORD = "CyberSleuth@Demo2026"
+
+
+def ensure_default_demo_officer(db: Session, settings: Settings) -> User:
+    """
+    Idempotently ensure the dedicated synthetic-data demo Investigating Officer exists
+    with restricted IO permissions (never Administrator) and a seeded synthetic demo case.
+    Never overwrites existing admin accounts or resets the database.
+    """
+    from app.services.sample_scenario_service import create_or_get_sample_upi_fraud_case
+
+    demo_user = db.execute(
+        select(User).where(User.username == DEFAULT_DEMO_EMAIL)
+    ).scalar_one_or_none()
+
+    if demo_user is None:
+        demo_user = User(
+            username=DEFAULT_DEMO_EMAIL,
+            full_name="Judge Evaluator (Synthetic Demo)",
+            badge_number="DEMO-JUDGE-01",
+            rank_title="Synthetic Demo Investigating Officer",
+            role=UserRole.INVESTIGATING_OFFICER.value,
+            password_hash=hash_password(DEFAULT_DEMO_PASSWORD, rounds=settings.bcrypt_rounds),
+            is_active=True,
+        )
+        db.add(demo_user)
+        db.flush()
+        append_audit_log(
+            db,
+            actor_id=demo_user.id,
+            actor_username=demo_user.username,
+            actor_role=demo_user.role,
+            action="DEFAULT_DEMO_ACCOUNT_SEEDED",
+            resource_type="user",
+            resource_id=str(demo_user.id),
+            outcome="success",
+            details={"synthetic_demo_only": True, "role": demo_user.role},
+        )
+        db.commit()
+        db.refresh(demo_user)
+    elif demo_user.role != UserRole.INVESTIGATING_OFFICER.value:
+        demo_user.role = UserRole.INVESTIGATING_OFFICER.value
+        db.commit()
+        db.refresh(demo_user)
+
+    create_or_get_sample_upi_fraud_case(db, officer=demo_user, settings=settings)
+    return demo_user
+
+
 def authenticate_user(
     db: Session,
     settings: Settings,
@@ -153,6 +203,9 @@ def authenticate_user(
     """Authenticate username/password and issue a server-tracked session."""
     clean_username = username.strip().lower()
     now = datetime.now(timezone.utc)
+
+    if clean_username == DEFAULT_DEMO_EMAIL:
+        ensure_default_demo_officer(db, settings)
 
     user = db.execute(
         select(User).where(User.username == clean_username)
