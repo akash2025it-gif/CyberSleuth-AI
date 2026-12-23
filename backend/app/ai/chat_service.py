@@ -18,6 +18,10 @@ from app.ai.legal_service import (
     answer_legal_assistance_query,
     is_explicit_legal_request,
 )
+from app.ai.hosted_llm import (
+    is_synthetic_demo_case,
+    synthesize_with_groq_free,
+)
 from app.ai.local_llm import (
     inspect_local_model_status,
     resolve_effective_model_settings,
@@ -252,10 +256,12 @@ def ask_investigation_chat(
     lang = _detect_language(clean_question, language)
     model_status = inspect_local_model_status(cfg, include_discovered=False)
 
-    if require_llm_narrative and not model_status.llm_available:
+    hosted_demo_llm_ready = bool((cfg.groq_api_key or "").strip()) and is_synthetic_demo_case(case, officer)
+
+    if require_llm_narrative and not model_status.llm_available and not hosted_demo_llm_ready:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=f"Local AI model unavailable: {model_status.status_message}",
+            detail="Conversational AI is currently unavailable; please use case-record analysis or try again later.",
         )
 
     # Restore rolling case-scoped context strictly for THIS case BEFORE appending the new question
@@ -1122,6 +1128,15 @@ def ask_investigation_chat(
         deterministic_summary=deterministic_summary_blob,
         settings=cfg,
     )
+    if (not llm_meta.get("llm_used")) and hosted_demo_llm_ready and citations and not unsupported:
+        llm_text, llm_meta = synthesize_with_groq_free(
+            prompt=clean_question,
+            evidence_context=evidence_ctx_blob,
+            language=lang,
+            conversation_context=conv_ctx_blob,
+            deterministic_summary=deterministic_summary_blob,
+            settings=cfg,
+        )
     if llm_text and citations and not unsupported:
         is_valid_narrative, rejection_reason = _validate_llm_narrative_against_facts(
             llm_text,

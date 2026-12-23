@@ -444,11 +444,15 @@ export const IntelligenceWorkspaceView: React.FC<
 
       <div className="px-4 py-2 rounded-lg bg-navy-800/60 border border-slate-700/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
         <span className="leading-relaxed">
-          Results are generated using available case records and approved investigation tools. All findings require appropriate evidence review.
+          {latestChatReply?.model_metadata?.quota_exhausted
+            ? "Free AI conversational limit temporarily reached. Showing verified case-record analysis — you can retry shortly."
+            : "Results are generated using available case records and approved investigation tools. All findings require appropriate evidence review."}
         </span>
         {Boolean(latestChatReply?.model_metadata?.llm_used) && (
           <Badge tone="accent" mono>
-            LOCAL AI ASSISTANT
+            {latestChatReply?.model_metadata?.provider === "groq_free"
+              ? "AI ASSISTANT (SYNTHETIC DEMO)"
+              : "LOCAL AI ASSISTANT"}
           </Badge>
         )}
       </div>

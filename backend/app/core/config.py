@@ -90,6 +90,18 @@ class Settings(BaseSettings):
     )
     local_ai_offline_only: bool = True
 
+    # Optional Free Hosted LLM for Synthetic Judge Demo Only (₹0 Groq Free Tier)
+    groq_api_key: str = Field(
+        default="",
+        repr=False,
+        description="Optional Groq free-tier API key; never transmitted for real officer cases.",
+    )
+    groq_model: str = Field(
+        default="qwen/qwen3.8-27b",
+        description="Active Groq free-tier model ID.",
+    )
+    groq_timeout_seconds: float = Field(default=20.0, ge=3.0, le=60.0)
+
     # Long conversation context management (M6B)
     conversation_context_token_budget: int = Field(default=1600, ge=256, le=32768)
     conversation_recent_verbatim_turns: int = Field(default=8, ge=2, le=50)
