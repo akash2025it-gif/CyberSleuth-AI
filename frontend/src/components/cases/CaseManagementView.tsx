@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronLeft,
   ChevronRight,
@@ -381,125 +382,127 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
       </section>
 
       {/* Interactive Create New Case Modal */}
-      {showCreateModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="create-case-modal-title"
-          className="fixed inset-0 z-[60] bg-navy-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-4 pt-16 sm:pt-6 overflow-y-auto"
-        >
-          <div className="w-full max-w-xl bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden max-h-[calc(100vh-5rem)] overflow-y-auto">
-            <header className="px-6 py-4 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
-              <div>
-                <h2
-                  id="create-case-modal-title"
-                  className="text-base font-bold text-white"
-                >
-                  Register New Investigation Case
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Evidence folder is assigned manually in the next step (never auto-selected).
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close modal"
-                onClick={() => setShowCreateModal(false)}
-                className="p-1 text-slate-400 hover:text-white"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </header>
-
-            <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
-              {createError && (
-                <AlertBanner
-                  tone="critical"
-                  title="Registration Error"
-                  message={createError}
-                />
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="Crime / FIR Number *"
-                  placeholder="e.g. FIR-2026-1047"
-                  value={crimeNumber}
-                  onChange={(e) => setCrimeNumber(e.target.value)}
-                  required
-                />
-                <Input
-                  label="Incident Date *"
-                  type="date"
-                  value={incidentDate}
-                  onChange={(e) => setIncidentDate(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  label="Police Station *"
-                  placeholder="e.g. Central Cyber PS"
-                  value={policeStation}
-                  onChange={(e) => setPoliceStation(e.target.value)}
-                  required
-                />
-                <Input
-                  label="District *"
-                  placeholder="e.g. Chennai"
-                  value={district}
-                  onChange={(e) => setDistrict(e.target.value)}
-                  required
-                />
-              </div>
-
-              <Input
-                label="Case Title / Offence Category *"
-                placeholder="e.g. Online Financial Fraud & Mule Account Investigation"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                required
-              />
-
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="case-description"
-                  className="text-xs font-medium tracking-wide uppercase text-slate-300"
-                >
-                  Case Description *
-                </label>
-                <textarea
-                  id="case-description"
-                  rows={3}
-                  placeholder="Summarize initial complaint details and investigation scope..."
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="p-3 rounded-sm text-sm bg-navy-900 text-white border border-slate-700/80 placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
-                  required
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <Button
+      {showCreateModal &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="create-case-modal-title"
+            className="fixed inset-0 z-[60] bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          >
+            <div className="w-full max-w-xl bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden max-h-[calc(100vh-3rem)] overflow-y-auto">
+              <header className="px-6 py-4 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
+                <div>
+                  <h2
+                    id="create-case-modal-title"
+                    className="text-base font-bold text-white"
+                  >
+                    Register New Investigation Case
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Evidence folder is assigned manually in the next step (never auto-selected).
+                  </p>
+                </div>
+                <button
                   type="button"
-                  variant="secondary"
+                  aria-label="Close modal"
                   onClick={() => setShowCreateModal(false)}
+                  className="p-1 text-slate-400 hover:text-white"
                 >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  isLoading={isCreating}
-                >
-                  Create Case
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <X className="h-4 w-4" />
+                </button>
+              </header>
+
+              <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
+                {createError && (
+                  <AlertBanner
+                    tone="critical"
+                    title="Registration Error"
+                    message={createError}
+                  />
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Crime / FIR Number *"
+                    placeholder="e.g. FIR-2026-1047"
+                    value={crimeNumber}
+                    onChange={(e) => setCrimeNumber(e.target.value)}
+                    required
+                  />
+                  <Input
+                    label="Incident Date *"
+                    type="date"
+                    value={incidentDate}
+                    onChange={(e) => setIncidentDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    label="Police Station *"
+                    placeholder="e.g. Central Cyber PS"
+                    value={policeStation}
+                    onChange={(e) => setPoliceStation(e.target.value)}
+                    required
+                  />
+                  <Input
+                    label="District *"
+                    placeholder="e.g. Chennai"
+                    value={district}
+                    onChange={(e) => setDistrict(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <Input
+                  label="Case Title / Offence Category *"
+                  placeholder="e.g. Online Financial Fraud & Mule Account Investigation"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor="case-description"
+                    className="text-xs font-medium tracking-wide uppercase text-slate-300"
+                  >
+                    Case Description *
+                  </label>
+                  <textarea
+                    id="case-description"
+                    rows={3}
+                    placeholder="Summarize initial complaint details and investigation scope..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="p-3 rounded-sm text-sm bg-navy-900 text-white border border-slate-700/80 placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
+                    required
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => setShowCreateModal(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={isCreating}
+                  >
+                    Create Case
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };
