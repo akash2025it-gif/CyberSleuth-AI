@@ -235,7 +235,7 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
             type="button"
             aria-label="Close navigation"
             onClick={() => setMobileNavOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white rounded-sm"
+            className="xl:hidden min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-white rounded-md"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -359,13 +359,13 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
   return (
     <div className="h-screen overflow-hidden bg-navy-900 text-slate-100 flex">
       {/* Desktop Left Forensic Rail */}
-      <aside className="hidden lg:block w-60 h-full shrink-0 border-r border-slate-800/80">
+      <aside className="hidden xl:block w-60 h-full shrink-0 border-r border-slate-800/80">
         {sidebarContent}
       </aside>
 
-      {/* Mobile Slide-Over Drawer */}
+      {/* Mobile / Tablet Slide-Over Drawer */}
       {mobileNavOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 xl:hidden flex">
           <div
             className="fixed inset-0 bg-navy-950/80 backdrop-blur-sm"
             onClick={() => setMobileNavOpen(false)}
@@ -391,7 +391,7 @@ export const WorkstationShell: React.FC<WorkstationShellProps> = ({
               type="button"
               aria-label="Open navigation menu"
               onClick={() => setMobileNavOpen(true)}
-              className="lg:hidden p-1.5 rounded-md border border-slate-700 bg-navy-800 text-slate-200 hover:border-forensic-cyan"
+              className="xl:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-md border border-slate-700 bg-navy-800 text-slate-200 hover:border-forensic-cyan"
             >
               <Menu className="h-4 w-4" aria-hidden="true" />
             </button>

@@ -369,6 +369,10 @@ export const App: React.FC = () => {
     setToken(nextToken);
     setUser(auth.user);
     setSession(auth.session);
+    setSelectedCaseId(null);
+    setFolderCaseContext(null);
+    setIoData(null);
+    setAdminData(null);
     setUnauthorizedAttempt(null);
     const defRoute = defaultRouteForRole(auth.user);
     setActiveRoute(defRoute);
@@ -537,7 +541,7 @@ export const App: React.FC = () => {
           attemptedSection={unauthorizedAttempt}
           onReturnHome={() => {
             setUnauthorizedAttempt(null);
-            setActiveRoute(defaultRouteForRole(user));
+            handleNavigate(defaultRouteForRole(user));
           }}
         />
       );

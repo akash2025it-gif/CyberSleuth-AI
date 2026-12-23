@@ -9,7 +9,6 @@ import {
   Clock,
   Compass,
   Copy,
-  Cpu,
   FileSearch,
   GitFork,
   MessageSquare,
@@ -48,7 +47,6 @@ import type {
   InvestigationChatResponse,
   InvestigationGuidanceResponse,
   InvestigationLeadsResponse,
-  LocalModelStatusResponse,
   RelationshipGraphResponse,
   SourceCitationItem,
   TimelineEvidenceType,
@@ -124,9 +122,7 @@ export const IntelligenceWorkspaceView: React.FC<
   const [leadsData, setLeadsData] =
     useState<InvestigationLeadsResponse | null>(null);
 
-  // Grounded Chat & Local Model (FR-7, FR-11, FR-15)
-  const [modelStatus, setModelStatus] =
-    useState<LocalModelStatusResponse | null>(null);
+  // Grounded Chat & Case Assistant (FR-7, FR-11, FR-15)
   const [chatHistory, setChatHistory] = useState<
     CaseConversationMessageItem[]
   >([]);
@@ -164,8 +160,11 @@ export const IntelligenceWorkspaceView: React.FC<
     }
   };
 
+  const activeCaseReqRef = useRef(0);
+
   const loadCases = useCallback(async () => {
     setIsLoadingCases(true);
+    setError(null);
     try {
       const res = await fetchCases(token, { page: 1, pageSize: 50 });
       setCases(res.items);
@@ -178,6 +177,8 @@ export const IntelligenceWorkspaceView: React.FC<
           const withFolder = res.items.find((c) => c.evidence_folder_path);
           return (withFolder ?? res.items[0]).id;
         });
+      } else {
+        setSelectedCaseId("");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load cases.");
@@ -187,44 +188,47 @@ export const IntelligenceWorkspaceView: React.FC<
   }, [initialCaseId, token]);
 
   const loadCaseIntelligence = useCallback(
-    async (cid: string) => {
+    async (cid: string, reqId?: number) => {
       if (!cid) return;
       setIsLoadingData(true);
       setError(null);
       try {
-        const [ovRes, guideRes, msRes, memRes, verRes, leadsRes] = await Promise.all([
+        const [ovRes, guideRes, , memRes, verRes, leadsRes] = await Promise.all([
           fetchIntelligenceOverviewApi(token, cid, {
             startHour,
             endHour,
             windowMinutes,
           }),
           fetchInvestigationGuidanceApi(token, cid),
-          fetchLocalModelStatusApi(token, cid),
+          fetchLocalModelStatusApi(token, cid).catch(() => null),
           fetchCaseMemory(token, cid),
           fetchFindingVerificationsApi(token, cid).catch(() => []),
           fetchInvestigationLeadsApi(token, cid).catch(() => null),
         ]);
+        if (reqId !== undefined && activeCaseReqRef.current !== reqId) return;
         setOverview(ovRes);
         setGuidance(guideRes);
-        setModelStatus(msRes);
         setChatHistory(memRes.messages);
         setVerifications(verRes);
         setLeadsData(leadsRes);
       } catch (err) {
+        if (reqId !== undefined && activeCaseReqRef.current !== reqId) return;
         setError(
           err instanceof Error
             ? err.message
             : "Failed to load case intelligence.",
         );
       } finally {
-        setIsLoadingData(false);
+        if (reqId === undefined || activeCaseReqRef.current === reqId) {
+          setIsLoadingData(false);
+        }
       }
     },
     [endHour, startHour, token, windowMinutes],
   );
 
   const loadGraph = useCallback(
-    async (cid: string) => {
+    async (cid: string, reqId?: number) => {
       if (!cid) return;
       setIsLoadingGraph(true);
       try {
@@ -234,13 +238,17 @@ export const IntelligenceWorkspaceView: React.FC<
           minWeight,
           q: graphSearch.trim() || undefined,
         });
+        if (reqId !== undefined && activeCaseReqRef.current !== reqId) return;
         setGraph(gRes);
       } catch (err) {
+        if (reqId !== undefined && activeCaseReqRef.current !== reqId) return;
         setError(
           err instanceof Error ? err.message : "Failed to load relationship graph.",
         );
       } finally {
-        setIsLoadingGraph(false);
+        if (reqId === undefined || activeCaseReqRef.current === reqId) {
+          setIsLoadingGraph(false);
+        }
       }
     },
     [classificationFilter, graphSearch, minWeight, selectedNodeTypes, token],
@@ -333,13 +341,15 @@ export const IntelligenceWorkspaceView: React.FC<
   }, [loadCases]);
 
   useEffect(() => {
-    if (!selectedCaseId) return;
+    if (!selectedCaseId || !cases.some((c) => c.id === selectedCaseId)) return;
+    const reqId = ++activeCaseReqRef.current;
     setLatestChatReply(null);
     setChatError(null);
-    void loadCaseIntelligence(selectedCaseId);
-    void loadGraph(selectedCaseId);
+    setError(null);
+    void loadCaseIntelligence(selectedCaseId, reqId);
+    void loadGraph(selectedCaseId, reqId);
     void loadTimeline(selectedCaseId);
-  }, [loadCaseIntelligence, loadGraph, loadTimeline, selectedCaseId]);
+  }, [cases, loadCaseIntelligence, loadGraph, loadTimeline, selectedCaseId]);
 
   const handleToggleNodeType = (t: GraphNodeType) => {
     setSelectedNodeTypes((prev) =>
@@ -401,7 +411,7 @@ export const IntelligenceWorkspaceView: React.FC<
             Investigation Intelligence &amp; AI Copilot
           </h1>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-            Case-isolated evidence correlations, NetworkX entity graphs, and
+            Case-isolated evidence correlations, entity relationship graphs, and
             Tamil/English grounded Q&amp;A. Indicators are investigative leads,
             never proof of guilt.
           </p>
@@ -432,31 +442,16 @@ export const IntelligenceWorkspaceView: React.FC<
         )}
       </header>
 
-      {modelStatus && (
-        <div className="px-4 py-2.5 rounded-lg bg-navy-800/75 border border-slate-700/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-          <div className="flex items-start gap-2 min-w-0">
-            <Cpu className="h-3.5 w-3.5 text-forensic-cyan shrink-0 mt-0.5" aria-hidden="true" />
-            <span className="leading-relaxed">{modelStatus.status_message}</span>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            {!modelStatus.model_file_present && (
-              <Badge tone="critical" mono>
-                MODEL NOT INSTALLED
-              </Badge>
-            )}
-            <Badge
-              tone={latestChatReply?.model_metadata?.llm_used ? "accent" : "warning"}
-              mono
-            >
-              {latestChatReply?.model_metadata?.llm_used
-                ? "LOCAL LLM ACTIVE"
-                : modelStatus.llm_available
-                  ? "LOCAL GGUF READY"
-                  : "DETERMINISTIC RETRIEVAL ONLY"}
-            </Badge>
-          </div>
-        </div>
-      )}
+      <div className="px-4 py-2 rounded-lg bg-navy-800/60 border border-slate-700/50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span className="leading-relaxed">
+          Results are generated using available case records and approved investigation tools. All findings require appropriate evidence review.
+        </span>
+        {Boolean(latestChatReply?.model_metadata?.llm_used) && (
+          <Badge tone="accent" mono>
+            LOCAL AI ASSISTANT
+          </Badge>
+        )}
+      </div>
 
       {error && <AlertBanner tone="critical" title="Intelligence Error" message={error} />}
 
@@ -857,7 +852,7 @@ export const IntelligenceWorkspaceView: React.FC<
                             <td className="py-2.5 px-4 font-mono text-amber-300">
                               {c.night_calls_count}
                             </td>
-                            <td className="py-2.5 px-4 font-mono text-[11px] text-forensic-cyan">
+                            <td className="py-2.5 px-4 font-mono text-[11px] text-forensic-cyan break-all min-w-[140px]">
                               {c.sample_citations[0]?.raw_reference ?? "—"}
                             </td>
                           </tr>
@@ -1676,7 +1671,7 @@ export const IntelligenceWorkspaceView: React.FC<
                   <textarea
                     rows={2}
                     aria-label="Ask investigation question"
-                    placeholder="Ask anything about this case (Tamil, English, or mixed). Press Enter to send, Shift+Enter for new line..."
+                    placeholder="Ask a question in English, Tamil, or Tanglish (Enter to send)..."
                     value={chatQuestion}
                     onChange={(e) => setChatQuestion(e.target.value)}
                     onKeyDown={(e) => {

@@ -507,7 +507,7 @@ describe("Milestone 5 IntelligenceWorkspaceView", () => {
 
     expect(await screen.findByText("9123456789")).toBeInTheDocument();
     expect(screen.getByText(/Multi-SIM\/shared device alert/i)).toBeInTheDocument();
-    expect(screen.getByText("DETERMINISTIC RETRIEVAL ONLY")).toBeInTheDocument();
+    expect(screen.getByText(/Results are generated using available case records/i)).toBeInTheDocument();
 
     // Switch to Evidence Timeline tab (FR-8) & verify dated + undated traceability
     fireEvent.click(screen.getByRole("button", { name: /Evidence Timeline/i }));

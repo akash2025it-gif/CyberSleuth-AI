@@ -149,7 +149,7 @@ export const AssignEvidenceFolderView: React.FC<
             <div className="flex-1 min-w-[240px]">
               <Input
                 label="Local Directory Path"
-                placeholder="e.g. D:\\Evidence\\FIR-2026-1047"
+                placeholder="Enter server folder path (or upload in Evidence Repository)"
                 value={folderPath}
                 onChange={(e) => {
                   setFolderPath(e.target.value);

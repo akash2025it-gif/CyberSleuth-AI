@@ -386,9 +386,9 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="create-case-modal-title"
-          className="fixed inset-0 z-50 bg-navy-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-navy-950/80 backdrop-blur-sm flex items-start sm:items-center justify-center p-4 pt-16 sm:pt-6 overflow-y-auto"
         >
-          <div className="w-full max-w-xl bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden">
+          <div className="w-full max-w-xl bg-navy-800 text-slate-100 border border-slate-700 rounded-xl shadow-elevated overflow-hidden max-h-[calc(100vh-5rem)] overflow-y-auto">
             <header className="px-6 py-4 bg-navy-950 text-white border-b border-slate-800 flex items-center justify-between">
               <div>
                 <h2
@@ -422,14 +422,14 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Crime / FIR Number"
+                  label="Crime / FIR Number *"
                   placeholder="e.g. FIR-2026-1047"
                   value={crimeNumber}
                   onChange={(e) => setCrimeNumber(e.target.value)}
                   required
                 />
                 <Input
-                  label="Incident Date"
+                  label="Incident Date *"
                   type="date"
                   value={incidentDate}
                   onChange={(e) => setIncidentDate(e.target.value)}
@@ -439,14 +439,14 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                  label="Police Station"
+                  label="Police Station *"
                   placeholder="e.g. Central Cyber PS"
                   value={policeStation}
                   onChange={(e) => setPoliceStation(e.target.value)}
                   required
                 />
                 <Input
-                  label="District"
+                  label="District *"
                   placeholder="e.g. Chennai"
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
@@ -455,7 +455,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
               </div>
 
               <Input
-                label="Case Title / Offence Category"
+                label="Case Title / Offence Category *"
                 placeholder="e.g. Online Financial Fraud & Mule Account Investigation"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -467,7 +467,7 @@ export const CaseManagementView: React.FC<CaseManagementViewProps> = ({
                   htmlFor="case-description"
                   className="text-xs font-medium tracking-wide uppercase text-slate-300"
                 >
-                  Case Description
+                  Case Description *
                 </label>
                 <textarea
                   id="case-description"

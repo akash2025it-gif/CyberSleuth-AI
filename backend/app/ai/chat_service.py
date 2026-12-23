@@ -65,6 +65,30 @@ _QUESTION_SQL_OR_OVERRIDE_RE = re.compile(
 )
 
 
+_TANGLISH_TOKENS = {
+    "adutha",
+    "enna",
+    "irukku",
+    "irukka",
+    "irukiratha",
+    "irukkiratha",
+    "kaattu",
+    "kattu",
+    "sollu",
+    "sollunga",
+    "thevai",
+    "aadharam",
+    "aadhara",
+    "pannanum",
+    "seyya",
+    "yaar",
+    "eppadi",
+    "eppo",
+    "evvalavu",
+    "vazhakku",
+}
+
+
 def _detect_language(question: str, requested: str) -> str:
     if requested in {"en", "ta", "mixed"}:
         return requested
@@ -74,6 +98,8 @@ def _detect_language(question: str, requested: str) -> str:
         return "mixed"
     if has_tamil:
         return "ta"
+    if any(w.lower() in _TANGLISH_TOKENS for w in latin_words):
+        return "mixed"
     return "en"
 
 
@@ -807,7 +833,7 @@ def ask_investigation_chat(
                         lang,
                         f"Recommended Next Investigation Steps ({len(steps_list)} — Requires Officer Approval):",
                         f"பரிந்துரைக்கப்படும் அடுத்த விசாரணை நடவடிக்கைகள் ({len(steps_list)} — அதிகாரி ஒப்புதல் தேவை):",
-                        f"Recommended Next Steps ({len(steps_list)} — அதிகாரி சரிபார்ப்பு தேவை):",
+                        f"Recommended Next Investigation Steps ({len(steps_list)} — அதிகாரி சரிபார்ப்பு தேவை):",
                     )
                 )
                 for s_idx, step_txt in enumerate(steps_list, 1):

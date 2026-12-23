@@ -503,9 +503,9 @@ export const RelationshipGraphPanel: React.FC<RelationshipGraphPanelProps> = ({
           icon={<GitFork className="h-6 w-6" />}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
           {/* Interactive Dark Cyber-Forensics SVG Graph Canvas */}
-          <div className="lg:col-span-8 rounded-xl border border-slate-700/70 bg-navy-950 overflow-hidden flex flex-col shadow-elevated">
+          <div className="xl:col-span-8 rounded-xl border border-slate-700/70 bg-navy-950 overflow-hidden flex flex-col shadow-elevated">
             <div className="px-4 py-2.5 bg-navy-900/90 border-b border-slate-800/90 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
               <span className="text-slate-300">
                 Nodes: <strong className="text-forensic-cyan">{graph.total_nodes}</strong>{" "}
@@ -822,7 +822,7 @@ export const RelationshipGraphPanel: React.FC<RelationshipGraphPanelProps> = ({
           </div>
 
           {/* Right Tabbed Entity Details & Evidence Provenance Panel */}
-          <div className="lg:col-span-4 rounded-xl cs-glass-card flex flex-col max-h-[552px] overflow-hidden">
+          <div className="xl:col-span-4 rounded-xl cs-glass-card flex flex-col max-h-[552px] overflow-hidden">
             {/* Inspector Tabs */}
             <div className="grid grid-cols-2 border-b border-slate-700/60 bg-navy-900/70">
               <button

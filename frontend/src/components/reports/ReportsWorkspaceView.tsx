@@ -295,7 +295,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
             title="Draft Configuration & Mandatory Field Check"
             subtitle="Outputs are saved separately from read-only evidence folders; plain-text email drafts are never auto-sent."
           >
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-200">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 text-xs text-slate-200 items-start">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">Investigation Case</label>
                 <select
@@ -305,13 +305,17 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                     setSelectedCaseId(e.target.value);
                     setPreview(null);
                   }}
-                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white focus:border-forensic-cyan focus:outline-none"
+                  className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white truncate focus:border-forensic-cyan focus:outline-none"
                 >
-                  {cases.map((c) => (
-                    <option key={c.id} value={c.id} className="bg-navy-900 text-white">
-                      {c.crime_number} — {c.title}
-                    </option>
-                  ))}
+                  {loading && cases.length === 0 ? (
+                    <option value="">Loading cases...</option>
+                  ) : (
+                    cases.map((c) => (
+                      <option key={c.id} value={c.id} className="bg-navy-900 text-white">
+                        {c.crime_number} — {c.title}
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
               <div>
@@ -345,7 +349,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                     <option value="txt">Plain Text (.txt draft only)</option>
                   ) : (
                     <>
-                      <option value="pdf">PDF (ReportLab)</option>
+                      <option value="pdf">PDF Document (.pdf)</option>
                       <option value="docx">Word Document (.docx)</option>
                     </>
                   )}
@@ -372,7 +376,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Auto-generated from crime number if blank"
+                  placeholder="Optional custom title"
                   className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>
@@ -384,7 +388,7 @@ export const ReportsWorkspaceView: React.FC<ReportsWorkspaceViewProps> = ({
                   type="text"
                   value={subjectIdentifiers}
                   onChange={(e) => setSubjectIdentifiers(e.target.value)}
-                  placeholder="e.g. 9876543210, IMEI 352099001761481"
+                  placeholder="e.g. 9876543210, IMEI..."
                   className="w-full h-9 px-3 bg-navy-950 border border-slate-700/80 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
                 />
               </div>

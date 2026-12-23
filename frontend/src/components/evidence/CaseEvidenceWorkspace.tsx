@@ -905,12 +905,13 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
                         <span className="text-white font-semibold">
                           {file.parsed_rows_count}
                         </span>{" "}
-                        / {file.total_rows_read}
-                        {file.rejected_rows_count > 0 && (
-                          <span className="text-red-400 font-semibold ml-1.5">
-                            ({file.rejected_rows_count} rej)
-                          </span>
-                        )}
+                        /{" "}
+                        <span className={file.rejected_rows_count > 0 ? "text-red-400 font-semibold" : "text-slate-400"}>
+                          {file.rejected_rows_count}
+                        </span>
+                        <div className="text-[10px] text-slate-400">
+                          {file.total_rows_read} total read
+                        </div>
                       </td>
                       <td className="py-3 px-3 text-right">
                         <Button
@@ -1065,8 +1066,8 @@ export const CaseEvidenceWorkspace: React.FC<CaseEvidenceWorkspaceProps> = ({
                         )}
                         {recordTab === "ipdr" && (
                           <>
-                            <td className="py-2.5 px-3 font-mono">{String(item.source_ip ?? "—")}:{String(item.source_port ?? "")}</td>
-                            <td className="py-2.5 px-3 font-mono">{String(item.destination_ip ?? "—")}:{String(item.destination_port ?? "")}</td>
+                            <td className="py-2.5 px-3 font-mono">{String(item.source_ip ?? "—")}{item.source_port ? `:${item.source_port}` : ""}</td>
+                            <td className="py-2.5 px-3 font-mono">{String(item.destination_ip ?? "—")}{item.destination_port ? `:${item.destination_port}` : ""}</td>
                             <td className="py-2.5 px-3 font-mono">{String(item.public_ip ?? "—")} ({String(item.nat_info ?? "—")})</td>
                             <td className="py-2.5 px-3 font-mono">{String(item.data_volume_bytes ?? "—")}</td>
                           </>

@@ -85,19 +85,20 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onBootstrapComplete,
 }) => {
   const isBootstrapMode = Boolean(setupStatus?.requires_initial_setup);
+  const preferOfficerDefault = isBrowserWebMode() && import.meta.env.MODE !== "test";
 
   const [authTab, setAuthTab] = useState<"officer" | "judge" | "bootstrap">(
-    isBootstrapMode ? "bootstrap" : "officer",
+    !preferOfficerDefault && isBootstrapMode ? "bootstrap" : "officer",
   );
   const [copiedField, setCopiedField] = useState<"email" | "password" | null>(null);
 
   useEffect(() => {
-    if (isBootstrapMode) {
+    if (!preferOfficerDefault && isBootstrapMode) {
       setAuthTab("bootstrap");
-    } else if (authTab === "bootstrap") {
+    } else if (!isBootstrapMode && authTab === "bootstrap") {
       setAuthTab("officer");
     }
-  }, [isBootstrapMode]);
+  }, [isBootstrapMode, preferOfficerDefault]);
   const [username, setUsername] = useState(() => readRememberedUsername());
   const [rememberMe, setRememberMe] = useState(() =>
     Boolean(readRememberedUsername()),
@@ -238,7 +239,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     ? "Local AI Standby"
     : health?.model_status === "available"
       ? "Local AI Ready"
-      : "Deterministic Retrieval Mode";
+      : "Case-Record Analysis Ready";
 
   const copyDemoValue = async (field: "email" | "password", val: string) => {
     try {

@@ -95,11 +95,11 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
       header: "Dossier No.",
       mono: true,
       render: (row) => (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 whitespace-nowrap">
           <button
             type="button"
             onClick={() => onOpenCase(row.id)}
-            className="font-semibold text-forensic-cyan hover:text-white hover:underline text-left"
+            className="font-semibold text-forensic-cyan hover:text-white hover:underline text-left whitespace-nowrap"
           >
             {row.crime_number}
           </button>
@@ -321,7 +321,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Investigation Progress Gauge Card */}
         <div className="lg:col-span-5 rounded-xl cs-glass-card p-6 flex flex-col justify-between gap-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-white">
                 Investigation Progress
@@ -338,7 +338,7 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
           </div>
 
           {leadCase ? (
-            <div className="flex items-center gap-6">
+            <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center gap-5">
               <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
                 <svg
                   viewBox="0 0 100 100"
@@ -382,11 +382,11 @@ export const IOCommandCentre: React.FC<IOCommandCentreProps> = ({
                 </span>
               </div>
 
-              <div className="min-w-0 space-y-2 flex-1">
-                <p className="text-sm font-semibold text-white truncate">
+              <div className="min-w-0 space-y-2 flex-1 w-full">
+                <p className="text-sm font-semibold text-white line-clamp-2" title={leadCase.title}>
                   {leadCase.title}
                 </p>
-                <p className="text-xs font-mono text-forensic-cyan truncate">
+                <p className="text-xs font-mono text-forensic-cyan break-all">
                   {leadCase.crime_number}
                 </p>
                 <p className="text-[11px] text-slate-400">
