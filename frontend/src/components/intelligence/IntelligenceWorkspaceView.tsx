@@ -1,11 +1,16 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Bot,
   Briefcase,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Compass,
+  Copy,
   Cpu,
+  FileSearch,
   GitFork,
   MessageSquare,
   RefreshCw,
@@ -13,6 +18,7 @@ import {
   Send,
   ShieldAlert,
   TrendingUp,
+  X,
 } from "lucide-react";
 import { AlertBanner, Badge, Button, EmptyState } from "../ui";
 import {
@@ -133,8 +139,30 @@ export const IntelligenceWorkspaceView: React.FC<
   const [requireLlm, setRequireLlm] = useState(false);
   const [isSendingChat, setIsSendingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [lastFailedQuestion, setLastFailedQuestion] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [selectedCitation, setSelectedCitation] = useState<Record<string, unknown> | null>(null);
+  const [toolsExpanded, setToolsExpanded] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
   const [verifications, setVerifications] = useState<FindingVerificationItem[]>([]);
   const [isSavingVerification, setIsSavingVerification] = useState(false);
+
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (!el || !isNearBottomRef.current) return;
+    el.scrollTop = el.scrollHeight;
+  }, [chatHistory.length, isSendingChat]);
+
+  const handleCopyMessage = async (msgId: string, content: string) => {
+    try {
+      await navigator.clipboard?.writeText(content);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => setCopiedMsgId((cur) => (cur === msgId ? null : cur)), 1800);
+    } catch {
+      // Ignore clipboard permissions in headless/restricted contexts
+    }
+  };
 
   const loadCases = useCallback(async () => {
     setIsLoadingCases(true);
@@ -331,6 +359,7 @@ export const IntelligenceWorkspaceView: React.FC<
     if (!qText || !selectedCaseId) return;
     setIsSendingChat(true);
     setChatError(null);
+    setLastFailedQuestion(null);
     try {
       const reply = await sendInvestigationChatApi(token, selectedCaseId, {
         question: qText,
@@ -339,9 +368,11 @@ export const IntelligenceWorkspaceView: React.FC<
       });
       setLatestChatReply(reply);
       setChatQuestion("");
+      isNearBottomRef.current = true;
       const updatedMem = await fetchCaseMemory(token, selectedCaseId);
       setChatHistory(updatedMem.messages);
     } catch (err) {
+      setLastFailedQuestion(qText);
       setChatError(
         err instanceof Error
           ? err.message
@@ -389,7 +420,7 @@ export const IntelligenceWorkspaceView: React.FC<
               id="intel-case-select"
               value={selectedCaseId}
               onChange={(e) => setSelectedCaseId(e.target.value)}
-              className="text-xs font-mono font-semibold text-white bg-navy-800 focus:outline-none"
+              className="text-xs font-mono font-semibold text-white bg-navy-800 max-w-[240px] sm:max-w-[340px] truncate focus:outline-none"
             >
               {cases.map((c) => (
                 <option key={c.id} value={c.id} className="bg-navy-900 text-white">
@@ -403,9 +434,9 @@ export const IntelligenceWorkspaceView: React.FC<
 
       {modelStatus && (
         <div className="px-4 py-2.5 rounded-lg bg-navy-800/75 border border-slate-700/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-          <div className="flex items-center gap-2 min-w-0">
-            <Cpu className="h-3.5 w-3.5 text-forensic-cyan shrink-0" aria-hidden="true" />
-            <span className="truncate">{modelStatus.status_message}</span>
+          <div className="flex items-start gap-2 min-w-0">
+            <Cpu className="h-3.5 w-3.5 text-forensic-cyan shrink-0 mt-0.5" aria-hidden="true" />
+            <span className="leading-relaxed">{modelStatus.status_message}</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             {!modelStatus.model_file_present && (
@@ -1239,11 +1270,26 @@ export const IntelligenceWorkspaceView: React.FC<
               </div>
 
               {chatError && (
-                <AlertBanner
-                  tone="critical"
-                  title="Investigation Chat Error"
-                  message={chatError}
-                />
+                <div className="space-y-2">
+                  <AlertBanner
+                    tone="critical"
+                    title="Investigation Chat Error"
+                    message={chatError}
+                  />
+                  {lastFailedQuestion && (
+                    <div className="flex justify-end">
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        leftIcon={<RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+                        onClick={() => void handleSendChat(undefined, lastFailedQuestion)}
+                      >
+                        Retry Last Question
+                      </Button>
+                    </div>
+                  )}
+                </div>
               )}
 
               {/* Quick Bilingual Prompts */}
@@ -1252,14 +1298,14 @@ export const IntelligenceWorkspaceView: React.FC<
                   Suggested:
                 </span>
                 {[
-                  "Show the most frequently contacted numbers.",
+                  "Explain this complete investigation.",
+                  "Find suspicious bank transactions.",
                   "Show calls made between 10 PM and 5 AM.",
-                  "Find numbers common to my other investigations.",
-                  "Find transactions occurring shortly after calls.",
+                  "Find contradictions in the investigation.",
                   "What important evidence is still missing?",
                   "What should I investigate next, and why?",
-                  "இந்த வழக்கில் அதிகமாக call செய்த நம்பர்கள் யாவை?",
-                  "இந்த case-ல் என்ன information missing ஆக உள்ளது?",
+                  "Summarise everything discussed so far.",
+                  "இந்த முழு வழக்கையும் விளக்கு.",
                 ].map((q) => (
                   <button
                     key={q}
@@ -1273,7 +1319,15 @@ export const IntelligenceWorkspaceView: React.FC<
               </div>
 
               {/* Conversation History */}
-              <div className="border border-slate-700/60 rounded-xl bg-navy-950/75 p-4 max-h-[460px] overflow-y-auto space-y-3">
+              <div
+                ref={chatScrollRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  isNearBottomRef.current =
+                    el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+                }}
+                className="border border-slate-700/60 rounded-xl bg-navy-950/75 p-4 max-h-[500px] overflow-y-auto space-y-3"
+              >
                 {chatHistory.length === 0 ? (
                   <div className="text-center py-8 space-y-2">
                     <div className="mx-auto h-10 w-10 rounded-xl bg-forensic-blue/15 border border-forensic-cyan/30 flex items-center justify-center text-forensic-cyan">
@@ -1295,61 +1349,171 @@ export const IntelligenceWorkspaceView: React.FC<
                           : "bg-navy-800/95 text-slate-100 border-slate-700/70 mr-8 sm:mr-16"
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[10px] font-mono text-slate-400">
+                      <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-slate-400">
                         <span className={msg.role === "user" ? "text-cyan-200 font-semibold" : "text-forensic-cyan font-semibold"}>
-                          {msg.role.toUpperCase()} &bull; {msg.language.toUpperCase()}
+                          {msg.role === "user" ? "OFFICER" : "COPILOT"} &bull; {msg.language.toUpperCase()}
                         </span>
-                        <span>{new Date(msg.created_at).toLocaleString()}</span>
+                        <div className="flex items-center gap-2">
+                          <span>{new Date(msg.created_at).toLocaleString()}</span>
+                          {msg.role !== "user" && (
+                            <button
+                              type="button"
+                              aria-label="Copy response"
+                              onClick={() => void handleCopyMessage(msg.id, msg.content)}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-navy-900 border border-slate-700/70 text-slate-300 hover:text-white hover:border-forensic-cyan/60 transition-colors"
+                            >
+                              {copiedMsgId === msg.id ? (
+                                <>
+                                  <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                                  <span>Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                  <span>Copy</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <pre className="whitespace-pre-wrap font-sans leading-relaxed">
+                      <pre className="whitespace-pre-wrap break-words font-sans leading-relaxed text-[12.5px] overflow-x-hidden">
                         {msg.content}
                       </pre>
                       {msg.source_refs_json && msg.source_refs_json.length > 0 && (
-                        <div className="pt-2 border-t border-slate-700/60 flex flex-wrap gap-1.5">
-                          {msg.source_refs_json.slice(0, 6).map((ref, idx) => {
-                            const isOcr = Boolean(ref.is_ocr);
-                            const conf =
-                              ref.ocr_confidence != null
-                                ? `${Number(ref.ocr_confidence).toFixed(0)}%`
-                                : "unknown";
-                            const revStatus = ref.ocr_review_status
-                              ? String(ref.ocr_review_status)
-                              : "";
-                            return (
-                              <Badge
-                                key={idx}
-                                tone={
-                                  ref.low_confidence_ocr && revStatus === "pending_review"
-                                    ? "critical"
-                                    : "accent"
-                                }
-                                mono
-                                className="break-all max-w-full"
-                              >
-                                {String(ref.raw_reference ?? "source")}
-                                {isOcr
-                                  ? ` · OCR ${conf}${revStatus ? ` (${revStatus})` : ""}`
-                                  : ""}
-                              </Badge>
-                            );
-                          })}
+                        <div className="pt-2 border-t border-slate-700/60 space-y-1.5">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                            Source References (click to inspect):
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {msg.source_refs_json.slice(0, 8).map((ref, idx) => {
+                              const isOcr = Boolean(ref.is_ocr);
+                              const conf =
+                                ref.ocr_confidence != null
+                                  ? `${Number(ref.ocr_confidence).toFixed(0)}%`
+                                  : "unknown";
+                              const revStatus = ref.ocr_review_status
+                                ? String(ref.ocr_review_status)
+                                : "";
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setSelectedCitation(ref as Record<string, unknown>)}
+                                  className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-forensic-cyan rounded"
+                                >
+                                  <Badge
+                                    tone={
+                                      ref.low_confidence_ocr && revStatus === "pending_review"
+                                        ? "critical"
+                                        : "accent"
+                                    }
+                                    mono
+                                    className="break-all max-w-full cursor-pointer hover:border-forensic-cyan"
+                                  >
+                                    {String(ref.raw_reference ?? "source")}
+                                    {isOcr
+                                      ? ` · OCR ${conf}${revStatus ? ` (${revStatus})` : ""}`
+                                      : ""}
+                                  </Badge>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
                   ))
                 )}
+                {isSendingChat && (
+                  <div className="p-3 rounded-xl border border-forensic-cyan/30 bg-navy-900/90 text-xs text-slate-300 mr-8 sm:mr-16 flex items-center gap-2">
+                    <RefreshCw className="h-3.5 w-3.5 text-forensic-cyan animate-spin" aria-hidden="true" />
+                    <span>Running approved investigation tools and verifying citations...</span>
+                  </div>
+                )}
               </div>
 
+              {selectedCitation && (
+                <div
+                  role="region"
+                  aria-label="Evidence Source Inspector"
+                  className="p-4 rounded-xl bg-navy-900 border border-forensic-cyan/45 text-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-forensic-cyan font-semibold">
+                      <FileSearch className="h-4 w-4" aria-hidden="true" />
+                      <span>Evidence Source Inspector</span>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close source inspector"
+                      onClick={() => setSelectedCitation(null)}
+                      className="text-slate-400 hover:text-white"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                    <div className="p-2 rounded bg-navy-950 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">FILE</span>
+                      <span className="text-slate-100 break-all">{String(selectedCitation.filename ?? "Unavailable")}</span>
+                    </div>
+                    <div className="p-2 rounded bg-navy-950 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">CATEGORY / ROW</span>
+                      <span className="text-forensic-cyan break-all">
+                        {String(selectedCitation.record_type ?? "record").toUpperCase()} · {String(selectedCitation.raw_reference ?? "—")}
+                      </span>
+                    </div>
+                    <div className="p-2 rounded bg-navy-950 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">SHA-256 PREFIX</span>
+                      <span className="text-slate-200">{String(selectedCitation.sha256_prefix ?? "See Evidence Repository")}</span>
+                    </div>
+                  </div>
+                  <p className="p-2.5 rounded bg-navy-950 border border-slate-800 text-slate-200 leading-relaxed">
+                    {String(selectedCitation.excerpt ?? "No source excerpt available for this citation.")}
+                  </p>
+                </div>
+              )}
+
               {latestChatReply?.tools_executed && latestChatReply.tools_executed.length > 0 && (
-                <div className="p-3 rounded-lg bg-navy-900/90 border border-forensic-cyan/30 flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="cs-eyebrow text-forensic-cyan mr-1">
-                    Approved Tools Executed:
-                  </span>
-                  {latestChatReply.tools_executed.map((t, idx) => (
-                    <Badge key={`${t.tool_name}-${idx}`} tone={t.status === "ok" ? "accent" : "warning"} mono>
-                      {t.tool_name} ({t.status}, {t.citations_count} ref, {t.duration_ms}ms)
-                    </Badge>
-                  ))}
+                <div className="rounded-lg bg-navy-900/90 border border-forensic-cyan/30 overflow-hidden text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setToolsExpanded((v) => !v)}
+                    className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-navy-800/60 transition-colors"
+                  >
+                    <span className="cs-eyebrow text-forensic-cyan">
+                      Approved Tools Executed ({latestChatReply.tools_executed.length})
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-mono text-slate-400">
+                      {toolsExpanded ? "Hide" : "Inspect"}
+                      {toolsExpanded ? (
+                        <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </span>
+                  </button>
+                  {toolsExpanded && (
+                    <div className="px-3 pb-3 pt-1 border-t border-slate-800 space-y-1.5">
+                      {latestChatReply.tools_executed.map((t, idx) => (
+                        <div
+                          key={`${t.tool_name}-${idx}`}
+                          className="p-2 rounded bg-navy-950/80 border border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1"
+                        >
+                          <div className="space-y-0.5 min-w-0">
+                            <span className="font-mono font-semibold text-slate-100">{t.tool_name}</span>
+                            {t.summary && (
+                              <p className="text-slate-400 text-[11px]">{t.summary}</p>
+                            )}
+                          </div>
+                          <Badge tone={t.status === "ok" ? "accent" : "warning"} mono className="shrink-0">
+                            {t.status} · {t.citations_count} ref · {t.duration_ms}ms
+                          </Badge>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -1509,13 +1673,19 @@ export const IntelligenceWorkspaceView: React.FC<
                     <option value="ta">Tamil (தமிழ்)</option>
                     <option value="mixed">Tamil-English</option>
                   </select>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label="Ask investigation question"
-                    placeholder="Ask anything about this case (Tamil, English, or mixed)..."
+                    placeholder="Ask anything about this case (Tamil, English, or mixed). Press Enter to send, Shift+Enter for new line..."
                     value={chatQuestion}
                     onChange={(e) => setChatQuestion(e.target.value)}
-                    className="flex-1 min-w-[260px] h-10 px-3.5 text-xs bg-navy-950 border border-slate-700 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        void handleSendChat();
+                      }
+                    }}
+                    className="flex-1 min-w-[260px] py-2.5 px-3.5 text-xs bg-navy-950 border border-slate-700 rounded-md text-white placeholder:text-slate-500 focus:border-forensic-cyan focus:outline-none resize-none leading-relaxed"
                   />
                   <Button
                     type="submit"

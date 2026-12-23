@@ -83,7 +83,7 @@ export const EvidenceWorkspaceView: React.FC<EvidenceWorkspaceViewProps> = ({
               id="evidence-case-select"
               value={selectedCaseId}
               onChange={(e) => setSelectedCaseId(e.target.value)}
-              className="text-xs font-mono font-semibold text-white bg-navy-800 focus:outline-none"
+              className="text-xs font-mono font-semibold text-white bg-navy-800 max-w-[240px] sm:max-w-[340px] truncate focus:outline-none"
             >
               {cases.map((c) => (
                 <option key={c.id} value={c.id} className="bg-navy-900 text-white">

@@ -574,6 +574,22 @@ def _tool_find_shared_identifiers_across_cases(
             citations=[],
             warnings=[res.coverage_note],
         )
+    cross_cits: list[SourceCitationItem] = []
+    for idx, m in enumerate(res.matches[:15]):
+        if m.current_case_source_reference and m.current_evidence_filename:
+            cross_cits.append(
+                SourceCitationItem(
+                    record_type=m.current_case_source_type or "cross_case",
+                    record_id=f"xcase-{idx}-{m.normalized_value}",
+                    filename=m.current_evidence_filename,
+                    raw_reference=m.current_case_source_reference,
+                    fact_classification="ambiguous_identity" if m.ambiguity_warning else "analytical_indicator",
+                    excerpt=(
+                        f"{m.indicator_type.upper()} '{m.normalized_value}' also observed in "
+                        f"{m.matched_crime_number} ({m.matched_source_reference})."
+                    ),
+                )
+            )
     return _ToolOutput(
         status="ok",
         summary=f"Found {len(res.matches)} cross-case shared identifier match(es) across authorized cases.",
@@ -581,7 +597,7 @@ def _tool_find_shared_identifiers_across_cases(
             "matches": [m.model_dump() for m in res.matches[:20]],
             "coverage_note": res.coverage_note,
         },
-        citations=[],
+        citations=_dedupe_citations(cross_cits),
         warnings=[
             "Matches reflect officer-authorized cases only; name or private/CGNAT IP matches require secondary verification."
         ],
@@ -602,6 +618,19 @@ def _tool_build_unified_evidence_timeline(
         sort_order=sort_order,  # type: ignore[arg-type]
         limit=limit,
     )
+    tl_cits = [
+        SourceCitationItem(
+            record_type=e.evidence_type,
+            record_id=e.event_id,
+            evidence_file_id=str(e.evidence_file_id),
+            filename=e.filename,
+            raw_reference=e.raw_reference,
+            sha256_prefix=e.sha256_prefix,
+            fact_classification="direct_evidence",
+            excerpt=f"{e.title}: {e.summary}",
+        )
+        for e in tl.events[:15]
+    ]
     return _ToolOutput(
         status="ok" if tl.total_events > 0 else "empty",
         summary=(
@@ -613,7 +642,7 @@ def _tool_build_unified_evidence_timeline(
             "total_undated_events": tl.total_undated_events,
             "events": [e.model_dump(mode="json") for e in tl.events[:limit]],
         },
-        citations=[],
+        citations=_dedupe_citations(tl_cits),
         warnings=[tl.missing_timestamp_notice] if tl.missing_timestamp_notice else [],
     )
 
@@ -623,6 +652,11 @@ def _tool_identify_evidence_gaps(
 ) -> _ToolOutput:
     overview = compute_case_intelligence_overview(db, case_id=case_id, officer=officer, record_audit=False)
     comp = overview.completeness
+    warnings = list(comp.warnings)
+    if comp.missing_sources:
+        warnings.append(
+            "Gap report reflects absence of parsed evidence categories; no source row citations apply to missing files."
+        )
     return _ToolOutput(
         status="ok",
         summary=(
@@ -631,7 +665,7 @@ def _tool_identify_evidence_gaps(
         ),
         data=comp.model_dump(),
         citations=[],
-        warnings=comp.warnings,
+        warnings=warnings,
     )
 
 

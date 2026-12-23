@@ -96,9 +96,11 @@ psql --version
 
 Model weights are **excluded from Git** via `.gitignore`.
 
-- **Recommended Open-Licensed Model**: `Qwen2.5-7B-Instruct` (Apache 2.0) quantized to `Q4_K_M` (`.gguf` format, ~4.7 GB) or `Qwen2.5-3B-Instruct-Q4_K_M.gguf` for lower-RAM laptops. Both support **English and Tamil** reasoning.
+- **Recommended Open-Licensed Model (16+ GB RAM / GPU)**: `Qwen2.5-7B-Instruct` (**Apache 2.0** license) quantized to `Q4_K_M` (`.gguf` format, ~4.7 GB).
+- **Lightweight CPU Fallback (tested on this workstation)**: `qwen2.5-3b-instruct-q4_k_m.gguf` (~2.1 GB, **Qwen Research License** — non-Apache-2.0; review license terms before commercial redistribution). Both models support **English and Tamil** reasoning.
 - Place downloaded `.gguf` files in `./models/` (never inside `frontend/` or case evidence folders).
-- Set `ACTIVE_MODEL_FILENAME` in `.env` and verify the model SHA-256 in the Administrator **Local AI Model Management** console (implemented in Milestone 7).
+- Set `ACTIVE_MODEL_FILENAME` in `.env` and verify the model SHA-256 in the Administrator **Local AI Model Management** console.
+- **Hosted Judge Demo Note**: Cloud-hosted demo deployments (`https://cybersleuth-ai.vercel.app/`) run without local `.gguf` weights and operate in **Deterministic Retrieval Only** mode; live local LLM inference applies only to the local workstation runtime (`127.0.0.1:8742`).
 
 ---
 

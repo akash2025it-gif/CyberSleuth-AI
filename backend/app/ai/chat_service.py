@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.context_compaction_service import build_rolling_conversation_context
 from app.ai.investigation_tools import execute_investigation_tool
+from app.ai.orchestrator import execute_investigation_plan, plan_investigation_tools
 from app.ai.legal_service import (
     answer_legal_assistance_query,
     is_explicit_legal_request,
@@ -477,6 +478,21 @@ def ask_investigation_chat(
     else:
         file_map = get_case_file_lookup(db, case_id=case.id)
 
+        m_pair_plan = _TIME_PAIR_RE.search(clean_question)
+        plan_s_hr, plan_e_hr = (
+            (_to_24h(int(m_pair_plan.group(1)), m_pair_plan.group(2)), _to_24h(int(m_pair_plan.group(3)), m_pair_plan.group(4)))
+            if m_pair_plan
+            else (22, 5)
+        )
+        inv_plan = plan_investigation_tools(
+            question=clean_question,
+            target_phones=target_phones,
+            target_ips=target_ips,
+            start_hour=plan_s_hr,
+            end_hour=plan_e_hr,
+            recent_messages=pre_rolling.retained_messages,
+        )
+
         # Intent 1: Time-window / night calls (English, Tamil script, Tanglish)
         has_explicit_night_cue = any(
             kw in q_lower or kw in clean_question
@@ -498,7 +514,8 @@ def ask_investigation_chat(
         is_top_contacts = any(
             kw in q_lower or kw in clean_question
             for kw in (
-                "top contact", "frequent", "most call", "who called", "most contacted",
+                "top contact", "frequent", "most call", "most frequent", "who called",
+                "most contacted", "important contact", "appears most",
                 "அதிகமாக", "அடிக்கடி", "தொடர் அழைப்பு", "நம்பர்கள்",
                 "athigam", "thodarbu", "yar call",
             )
@@ -526,17 +543,114 @@ def ask_investigation_chat(
         )
 
         # Intent 5: Summary, missing evidence gaps, or next-step recommendations
-        is_summary_or_missing = any(
+        is_next_steps = (
+            any(
+                kw in q_lower or kw in clean_question
+                for kw in (
+                    "what next", "next step", "next action", "investigate next", "recommend",
+                    "what should", "what else", "action plan",
+                    "அடுத்த", "பரிந்துரை", "adutha", "adutha enna",
+                )
+            )
+            or q_lower.strip("?!. ") == "next"
+        )
+        is_summary_or_missing = is_next_steps or any(
             kw in q_lower or kw in clean_question
             for kw in (
                 "summarize", "summary", "missing", "gap", "available evidence", "what evidence",
-                "next step", "recommend", "what should",
-                "சுருக்கம்", "இல்லை", "தகவல்", "ஆதாரங்கள் தேவை", "என்ன தேவை", "தேவை", "குறை", "அடுத்த",
-                "aadharam", "thevai", "kurai", "surukkam", "adutha",
+                "சுருக்கம்", "இல்லை", "தகவல்", "ஆதாரங்கள் தேவை", "என்ன தேவை", "தேவை", "குறை",
+                "aadharam", "thevai", "kurai", "surukkam",
             )
         )
 
-        if is_night_or_window:
+        if inv_plan.intent_label in {
+            "conversation_recap",
+            "complete_investigation",
+            "document_draft",
+            "contradiction_analysis",
+            "multi_tool_investigation",
+        }:
+            plan_resps, plan_traces, plan_cits = execute_investigation_plan(
+                db,
+                case_id=case.id,
+                officer=officer,
+                plan=inv_plan,
+            )
+            tools_executed.extend(plan_traces)
+            for cit in plan_cits:
+                _add_cit(cit)
+
+            if inv_plan.is_conversation_recap:
+                user_turns = [
+                    m.content.strip()
+                    for m in pre_rolling.retained_messages
+                    if m.role == ConversationRole.USER.value and m.content.strip()
+                ]
+                if pre_rolling.summary_record is not None and pre_rolling.summary_record.summary_text:
+                    facts.append(f"• Prior conversation summary: {pre_rolling.summary_record.summary_text[:320]}")
+                if user_turns:
+                    facts.append(
+                        _bilingual_prefix(
+                            lang,
+                            f"Topics discussed so far in {case.crime_number} ({len(user_turns)} question(s)):",
+                            f"வழக்கு {case.crime_number}-ல் இதுவரை கேட்ட கேள்விகள் ({len(user_turns)}):",
+                            f"வழக்கு {case.crime_number}-ல் இதுவரை discuss செய்த topics ({len(user_turns)}):",
+                        )
+                    )
+                    for idx, ut in enumerate(user_turns[-8:], 1):
+                        facts.append(f"  {idx}. {ut[:160]}")
+                else:
+                    facts.append(f"No earlier discussion turns recorded yet in {case.crime_number}.")
+
+            if inv_plan.is_contradiction_check:
+                ambiguities = [i for i in overview.repeated_identifiers if i.ambiguity_warning]
+                if ambiguities:
+                    for ident in ambiguities:
+                        indicators.append(
+                            f"• Conflict / Ambiguity ({ident.identifier_type.upper()} {ident.value}): {ident.ambiguity_warning}"
+                        )
+                else:
+                    facts.append(
+                        _bilingual_prefix(
+                            lang,
+                            f"No conflicting multi-SIM/shared-identifier ambiguity warnings were detected in parsed records for {case.crime_number}.",
+                            f"வழக்கு {case.crime_number}-ல் முரண்பட்ட multi-SIM/பகிரப்பட்ட அடையாள எச்சரிக்கைகள் எதுவும் இல்லை.",
+                        )
+                    )
+
+            for tr in plan_resps:
+                if any("[UNTRUSTED_INSTRUCTION_REDACTED]" in (c.excerpt or "") for c in tr.citations):
+                    prompt_injection_blocked = True
+                if tr.status == "ok":
+                    bucket = (
+                        facts
+                        if tr.tool_name in {"generate_case_summary", "find_frequent_contacts", "find_night_activity", "profile_number", "get_subscriber_details", "build_unified_evidence_timeline", "draft_investigation_report", "draft_telecom_request_letter", "draft_bank_request_letter", "draft_email"}
+                        else indicators
+                    )
+                    bucket.append(f"• [{tr.tool_name}] {tr.summary}")
+                    if tr.tool_name == "recommend_investigation_steps":
+                        steps_list = tr.data.get("next_steps") if isinstance(tr.data, dict) else None
+                        if isinstance(steps_list, list) and steps_list:
+                            indicators.append(
+                                _bilingual_prefix(
+                                    lang,
+                                    "Recommended Next Investigation Steps (Requires Officer Approval):",
+                                    "பரிந்துரைக்கப்படும் அடுத்த விசாரணை நடவடிக்கைகள் (அதிகாரி ஒப்புதல் தேவை):",
+                                )
+                            )
+                            for s_idx, step_txt in enumerate(steps_list, 1):
+                                indicators.append(f"  {s_idx}. {step_txt}")
+                        else:
+                            gaps.append(tr.summary)
+                elif tr.status == "empty":
+                    gaps.append(f"[{tr.tool_name}] {tr.summary}")
+                elif tr.status in {"error", "blocked"}:
+                    gaps.append(f"[{tr.tool_name}] {tr.error or tr.summary}")
+
+            if not facts and not indicators:
+                unsupported = True
+
+        elif is_night_or_window:
             m_pair = _TIME_PAIR_RE.search(clean_question)
             s_hr, e_hr = (
                 (_to_24h(int(m_pair.group(1)), m_pair.group(2)), _to_24h(int(m_pair.group(3)), m_pair.group(4)))
@@ -630,10 +744,23 @@ def ask_investigation_chat(
                     facts.append(f"• {cit.excerpt} [{cit.raw_reference}]")
 
         elif is_top_contacts:
+            _run_tool_trace("find_frequent_contacts", {"limit": 10})
             if not overview.top_contacts:
                 unsupported = True
                 gaps.append("No parsed CDR records exist to rank top contacts.")
             else:
+                if inv_plan.is_followup_from_night:
+                    night_res = _run_tool_trace("find_night_activity", {"start_hour": 22, "end_hour": 5})
+                    if night_res.status == "ok":
+                        indicators.append(
+                            _bilingual_prefix(
+                                lang,
+                                f"• Follow-up context (from prior night-call query): {night_res.summary}",
+                                f"• முந்தைய இரவு அழைப்பு கேள்வியின் தொடர்ச்சி: {night_res.summary}",
+                            )
+                        )
+                        for ncit in night_res.citations[:3]:
+                            _add_cit(ncit)
                 # Filter if follow-up/target number specified
                 list_to_show = (
                     [c for c in overview.top_contacts if c.phone_number in target_phones]
@@ -659,6 +786,38 @@ def ask_investigation_chat(
                     for cit in item.sample_citations[:2]:
                         _add_cit(cit)
 
+        elif is_next_steps:
+            rec = _run_tool_trace("recommend_investigation_steps")
+            for cit in rec.citations:
+                _add_cit(cit)
+            guidance = generate_investigation_guidance(db, case_id=case.id, officer=officer)
+            for gf in guidance.key_findings[:4]:
+                target_list = facts if gf.category == "direct_evidence" else indicators
+                target_list.append(f"• {gf.title}: {gf.detail}")
+                for cit in gf.citations[:2]:
+                    _add_cit(cit)
+            steps_list = (
+                rec.data.get("next_steps")
+                if isinstance(rec.data, dict) and isinstance(rec.data.get("next_steps"), list)
+                else guidance.next_steps
+            )
+            if steps_list:
+                indicators.append(
+                    _bilingual_prefix(
+                        lang,
+                        f"Recommended Next Investigation Steps ({len(steps_list)} — Requires Officer Approval):",
+                        f"பரிந்துரைக்கப்படும் அடுத்த விசாரணை நடவடிக்கைகள் ({len(steps_list)} — அதிகாரி ஒப்புதல் தேவை):",
+                        f"Recommended Next Steps ({len(steps_list)} — அதிகாரி சரிபார்ப்பு தேவை):",
+                    )
+                )
+                for s_idx, step_txt in enumerate(steps_list, 1):
+                    indicators.append(f"  {s_idx}. {step_txt}")
+            else:
+                gaps.append("No specific recommended next steps could be derived from the current parsed records.")
+            gaps.extend(guidance.missing_information)
+            if rec.warnings:
+                gaps.append(rec.warnings[0])
+
         elif is_summary_or_missing:
             if target_phones:
                 prof = _run_tool_trace("profile_number", {"phone_number": target_phones[0]})
@@ -671,6 +830,11 @@ def ask_investigation_chat(
                 for kw in ("missing", "gap", "தேவை", "இல்லை", "குறை", "aadharam", "thevai", "kurai")
             ):
                 _run_tool_trace("identify_evidence_gaps")
+            elif any(
+                kw in q_lower or kw in clean_question
+                for kw in ("next step", "recommend", "what should", "அடுத்த", "பரிந்துரை", "adutha")
+            ):
+                _run_tool_trace("recommend_investigation_steps")
             elif not target_phones:
                 _run_tool_trace("generate_case_summary")
             guidance = generate_investigation_guidance(db, case_id=case.id, officer=officer)

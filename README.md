@@ -186,14 +186,14 @@ npm.cmd start
 
 ## Testing and verification
 
-Latest verified automated suite results (after Milestone 8):
+Latest verified automated suite results:
 
 | Suite | Command | Result |
 |---|---|---|
-| Backend (`pytest`) | `cd backend; .\.venv\Scripts\python.exe -m pytest -v -s` | **53 passed, 0 failed** (`48.46s`) |
-| Frontend (`vitest` + `tsc` + `vite build`) | `cd frontend; npm.cmd run build; npm.cmd test` | **Build exited 0; 7 test files / 16 tests passed** |
-| Desktop (`tsc` + `node --test` + unpacked bundle) | `cd desktop; npm.cmd run package:unpacked; node --test tests/security.test.mjs` | **Build & bundle exited 0; 2 passed, 0 failed** |
-| Packaged Electron E2E | Unpacked `frontend/dist` + `preload.js` with `webRequest` isolation against local FastAPI | **Verified (`PACKAGED_RELEASE_E2E_OK`)**: external requests blocked, login, case, scan/parse, grounded chat, PDF report, and Admin audit verify/export |
+| Backend (`pytest`) | `cd backend; .\.venv\Scripts\python.exe -m pytest -v --tb=short` | **79 passed, 2 skipped, 0 failed** (`97.80s`; live PostgreSQL & R2 integration tests skipped when cloud/PG env vars are unset) |
+| Frontend (`vitest` + `tsc` + `vite build`) | `cd frontend; npm.cmd test; npm.cmd run build` | **Build exited 0; 9 test files / 21 tests passed** |
+| Desktop (`tsc` + `node --test`) | `cd desktop; npm.cmd run build; node --test tests/security.test.mjs` | **Build exited 0; 2 passed, 0 failed** |
+| Local Prototype E2E (Prompt 2D Browser QA) | `http://127.0.0.1:4173/` + FastAPI (`8741`) + `llama-server.exe` (`8742`) | **Verified**: Judge Demo login, multi-tool orchestration (21 tools), English/Tamil/Tanglish routing, clickable source citations, Investigation Leads review, and `0` console/HTTP errors |
 
 **Measured 100,000-row CDR & recovery benchmarks:**
 - **100,000-row CDR CSV ingestion**: `4.19s` (`0` rejected rows, duplicate-free job resumption to `100,001` rows).
@@ -204,6 +204,7 @@ Latest verified automated suite results (after Milestone 8):
 
 - **Unpacked Electron Bundle Scope**: `desktop/release/CyberSleuthAI-win32-unpacked/` is an Electron + compiled frontend bundle only and is **not** a self-contained clean-machine installer. It does not embed a Python 3.12 runtime, backend dependencies, or PostgreSQL 16, and no NSIS `.exe` installer (`electron-builder`) is included yet.
 - **Test vs. Target Runtime**: Automated backend tests and Alembic offline PostgreSQL DDL checks were executed on **Python 3.15.0** with **in-memory/temporary SQLite**. Live **PostgreSQL 16** migration execution (including database `UPDATE`/`DELETE` triggers on `audit_logs`) and **Python 3.12** runtime execution have not yet been verified on this host.
-- **Local AI & OCR Components**: Optional `.gguf` neural inference (`llama-cpp-python` + `.gguf` weights) and Tesseract OCR binaries are not bundled; live execution depends on installing those local components on the target workstation.
+- **Local AI & OCR Components**: Local neural inference uses `llama-server` (`llama.cpp`) on loopback (`127.0.0.1:8742`) with `qwen2.5-3b-instruct-q4_k_m.gguf` (**Qwen Research License** — non-Apache-2.0) or `Qwen2.5-7B-Instruct-Q4_K_M.gguf` (Apache 2.0). Model weights and optional Tesseract OCR binaries are not bundled in Git; when unavailable, the system operates in **Deterministic Retrieval Only** mode.
+- **Hosted Judge Demo vs. Local Workstation**: The public demo (`https://cybersleuth-ai.vercel.app/`) uses **synthetic demonstration data only** (`judge@cybersleuth.ai` / `CyberSleuth@Demo2026`, restricted Investigating Officer demo role with no Admin privileges) and runs in **Deterministic Retrieval Only** mode (no hosted LLM). Only the local workstation setup satisfies the full offline/local-LLM requirement.
 - **Checksums vs. Digital Signatures**: File and audit integrity controls use SHA-256 digests and sequential SHA-256 hash chaining to detect tampering, not asymmetric PKI digital signatures.
 - **No External Access**: CyberSleuth AI never connects to cloud AI APIs, external legal services, SMTP mail servers, or government/police databases.
