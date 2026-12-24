@@ -52,6 +52,11 @@ import type {
   TimelineEvidenceType,
 } from "../../types/intelligence";
 import { RelationshipGraphPanel } from "./RelationshipGraphPanel";
+import { CopilotReportMessage } from "./CopilotReportMessage";
+import {
+  extractRecordNumber,
+  formatEvidenceCategoryLabel,
+} from "../../lib/forensicEvidenceFormatter";
 
 export type IntelligenceTab = "leads" | "analysis" | "timeline" | "graph" | "chat" | "guidance";
 
@@ -1376,50 +1381,16 @@ export const IntelligenceWorkspaceView: React.FC<
                           )}
                         </div>
                       </div>
-                      <pre className="whitespace-pre-wrap break-words font-sans leading-relaxed text-[12.5px] overflow-x-hidden">
-                        {msg.content}
-                      </pre>
-                      {msg.source_refs_json && msg.source_refs_json.length > 0 && (
-                        <div className="pt-2 border-t border-slate-700/60 space-y-1.5">
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                            Source References (click to inspect):
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {msg.source_refs_json.slice(0, 8).map((ref, idx) => {
-                              const isOcr = Boolean(ref.is_ocr);
-                              const conf =
-                                ref.ocr_confidence != null
-                                  ? `${Number(ref.ocr_confidence).toFixed(0)}%`
-                                  : "unknown";
-                              const revStatus = ref.ocr_review_status
-                                ? String(ref.ocr_review_status)
-                                : "";
-                              return (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => setSelectedCitation(ref as Record<string, unknown>)}
-                                  className="text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-forensic-cyan rounded"
-                                >
-                                  <Badge
-                                    tone={
-                                      ref.low_confidence_ocr && revStatus === "pending_review"
-                                        ? "critical"
-                                        : "accent"
-                                    }
-                                    mono
-                                    className="break-all max-w-full cursor-pointer hover:border-forensic-cyan"
-                                  >
-                                    {String(ref.raw_reference ?? "source")}
-                                    {isOcr
-                                      ? ` · OCR ${conf}${revStatus ? ` (${revStatus})` : ""}`
-                                      : ""}
-                                  </Badge>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
+                      {msg.role === "user" ? (
+                        <pre className="whitespace-pre-wrap break-words font-sans leading-relaxed text-[12.5px] overflow-x-hidden">
+                          {msg.content}
+                        </pre>
+                      ) : (
+                        <CopilotReportMessage
+                          content={msg.content}
+                          sourceRefs={msg.source_refs_json ?? undefined}
+                          onInspectCitation={(cit) => setSelectedCitation(cit as unknown as Record<string, unknown>)}
+                        />
                       )}
                     </div>
                   ))
@@ -1452,15 +1423,21 @@ export const IntelligenceWorkspaceView: React.FC<
                       <X className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 font-mono text-[11px]">
                     <div className="p-2 rounded bg-navy-950 border border-slate-800">
-                      <span className="text-slate-500 block text-[10px]">FILE</span>
-                      <span className="text-slate-100 break-all">{String(selectedCitation.filename ?? "Unavailable")}</span>
+                      <span className="text-slate-500 block text-[10px]">EVIDENCE SOURCE</span>
+                      <span className="text-slate-100">
+                        {formatEvidenceCategoryLabel(String(selectedCitation.record_type ?? "record"))}
+                      </span>
                     </div>
                     <div className="p-2 rounded bg-navy-950 border border-slate-800">
-                      <span className="text-slate-500 block text-[10px]">CATEGORY / ROW</span>
-                      <span className="text-forensic-cyan break-all">
-                        {String(selectedCitation.record_type ?? "record").toUpperCase()} · {String(selectedCitation.raw_reference ?? "—")}
+                      <span className="text-slate-500 block text-[10px]">ORIGINAL FILE</span>
+                      <span className="text-slate-100 break-all">{String(selectedCitation.filename ?? "Not available in source data")}</span>
+                    </div>
+                    <div className="p-2 rounded bg-navy-950 border border-slate-800">
+                      <span className="text-slate-500 block text-[10px]">RECORD NUMBER</span>
+                      <span className="text-forensic-cyan">
+                        {extractRecordNumber(String(selectedCitation.raw_reference ?? ""))}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-navy-950 border border-slate-800">
@@ -1468,9 +1445,18 @@ export const IntelligenceWorkspaceView: React.FC<
                       <span className="text-slate-200">{String(selectedCitation.sha256_prefix ?? "See Evidence Repository")}</span>
                     </div>
                   </div>
-                  <p className="p-2.5 rounded bg-navy-950 border border-slate-800 text-slate-200 leading-relaxed">
-                    {String(selectedCitation.excerpt ?? "No source excerpt available for this citation.")}
-                  </p>
+                  <div className="p-2 rounded bg-navy-950 border border-slate-800 font-mono text-[11px]">
+                    <span className="text-slate-500 block text-[10px]">COMPLETE RAW PROVENANCE REFERENCE</span>
+                    <span className="text-forensic-cyan break-all">
+                      {String(selectedCitation.raw_reference ?? "Not available in source data")}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded bg-navy-950 border border-slate-800 text-slate-200 leading-relaxed space-y-1">
+                    <span className="text-slate-500 block font-mono text-[10px]">ORIGINAL EVIDENCE RECORD EXCERPT</span>
+                    <p className="break-words">
+                      {String(selectedCitation.excerpt ?? "No source excerpt available for this citation.")}
+                    </p>
+                  </div>
                 </div>
               )}
 
